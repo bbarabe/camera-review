@@ -33,10 +33,13 @@ async def async_setup_entry(hass, entry):
     cache = ClipCache(hass, entry.data["cameras"])
     hass.data[DOMAIN] = cache
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, cache.close))
+    await hass.config_entries.async_forward_entry_setups(entry, ["camera"])
     return True
 
 
 async def async_unload_entry(hass, entry):
+    if not await hass.config_entries.async_unload_platforms(entry, ["camera"]):
+        return False
     await hass.data.pop(DOMAIN).close()
     return True
 

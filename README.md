@@ -1,12 +1,20 @@
 # Camera Review
 
-Camera Review lets you browse UniFi Protect detections and open a camera from an Echo Show. Tap a recording to play it inside the skill. Tap **Watch live** to open the selected feed in Alexa’s full-screen video player. To reopen a camera’s recordings, say “Alexa, ask Camera Review to show Parking events,” using your camera name.
+Camera Review creates an **Activity Monitor** camera in Home Assistant and provides a companion Alexa skill for recorded events. Say **“Alexa, show Activity Monitor”** to watch the four most recently active cameras. To browse a camera’s recordings, say “Alexa, ask Camera Review to show Parking events,” using your camera name.
+
+## Activity Monitor
+
+Expose the **Activity Monitor** camera to Alexa under **Settings → Voice assistants → Expose**. Opening it uses the regular smart-home camera viewer. Home Assistant updates the 2×2 picture inside that stream. You can also watch the same camera directly in Home Assistant.
+
+- Ordinary motion, Protect camera events and detection sensors update recency. Repeated activity keeps a camera in its current tile. A fifth distinct camera replaces the least recently active one. A green border marks recent activity. Empty tiles wait for an event.
+- The monitor listens to Home Assistant’s existing UniFi Protect entities for the cameras selected in Camera Review. An Echo session starts when someone opens the monitor. Camera events update the selection even when the display is closed.
+- While streaming, FFmpeg decodes up to four substreams and encodes one 1280 × 720 H.264 picture at eight frames per second. The AAC track is silent. The local video source listens on loopback. Access to the combined camera grants a view of all selected cameras.
 
 ## How playback works
 
 With five or more cameras, tap **Cameras** to open a three-column picker. Select **Live** or **Events**, then tap a camera. You can also say “choose a camera.”
 
-- **Live** sends the selected Home Assistant camera entity’s HLS stream to the device’s VideoApp player. Amazon lists HLS and MPEG-TS with AAC and a maximum resolution of 1280 × 720. Playback of Home Assistant’s low-latency fragmented MP4 HLS requires an on-device check. [VideoApp reference](https://developer.amazon.com/en-US/docs/alexa/custom-skills/videoapp-interface-reference.html)
+- The skill’s single-camera **Watch live** control requires the optional VideoApp interface. Some Echo Show requests omit this interface. Activity Monitor uses Alexa’s smart-home camera integration independently. [VideoApp reference](https://developer.amazon.com/en-US/docs/alexa/custom-skills/videoapp-interface-reference.html)
 - **Events** lists up to six distinct, completed Protect object detections for the last day. Selecting one requests a signed MP4 endpoint from the Camera Review integration. On the first request Home Assistant exports the event from the recorder over the local network and uses FFmpeg to create a fast-start H.264/AAC MP4 at up to 1280 × 720. HTTP byte ranges support the Echo player. Conversion time depends on the recording length and the Home Assistant host.
 - **Storage and access** are local to Home Assistant. The integration checks the selected entity, the linked user’s read permission and the event camera before exporting. Simultaneous requests for the same event share a conversion. It runs one conversion at a time and keeps at most eight temporary jobs. Successful copies expire after ten minutes. The spike accepts events up to ten minutes long. The skill keeps tokens and media links out of its session attributes.
 

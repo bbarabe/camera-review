@@ -3,10 +3,10 @@
   "name": "Camera Review",
   "codeowners": ["@bbarabe"],
   "config_flow": true,
-  "dependencies": ["ffmpeg", "media_source", "unifiprotect"],
+  "dependencies": ["camera", "ffmpeg", "media_source", "stream", "unifiprotect"],
   "documentation": "https://github.com/bbarabe/camera-review",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/bbarabe/camera-review/issues",
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
