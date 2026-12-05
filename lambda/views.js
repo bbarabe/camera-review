@@ -49,11 +49,11 @@ function cameraPicker(cameras, selected, live) {
   });
 }
 
-function cameraButtons(cameras, selected, live) {
+function cameraButtons(cameras, selected) {
   if (cameras.length > 4) {
-    return [button("Cameras", send(live ? "pick-live" : "pick-events", selected))];
+    return [button("Cameras", send("pick-events", selected))];
   }
-  return cameras.map((c, i) => button(c.name, send(live ? "live" : "camera", i), i === selected));
+  return cameras.map((c, i) => button(c.name, send("camera", i), i === selected));
 }
 
 function eventList(cameras, selected, events) {
@@ -87,32 +87,27 @@ function eventList(cameras, selected, events) {
         text(camera.name + " events", "6vh", { width: "70%", maxLines: 1 }),
         button("Watch live", send("live", selected)) ] },
       { type: "Container", direction: "row", width: "100%", paddingTop: 8, paddingBottom: 8,
-        items: cameraButtons(cameras, selected, false) },
+        items: cameraButtons(cameras, selected) },
       rows.length ? { type: "Sequence", width: "100%", height: 0, grow: 1, data: "${payload.review.properties.events}", items: [eventRow] }
         : text("No completed detections in the last 24 hours.", "4.5vh")
     ]
   }, { events: rows });
 }
 
-function player(camera, selected, title, url, liveCameras) {
-  const live = Boolean(liveCameras);
-  return render((live ? "live-" : "player-") + selected, {
+function player(camera, selected, title, url) {
+  return render("player-" + selected, {
     type: "Container", padding: "1.5vh", items: [
       text("${payload.review.properties.title}", "4vh", { maxLines: 1 }),
       { type: "Video", when: "${!environment.disallowVideo}", id: "recording", height: "70vh", width: "100%", autoplay: true,
         source: "${payload.review.properties.clip}", audioTrack: "foreground", scale: "best-fit",
         onPlay: { type: "SetValue", componentId: "status", property: "text", value: "" },
-        onEnd: live ? { type: "SetValue", componentId: "status", property: "text",
-          value: "Live feed ended. Tap a camera to reconnect." } : send("camera", selected),
+        onEnd: send("camera", selected),
         onTrackFail: { type: "SetValue", componentId: "status", property: "text",
           value: "Playback failed (code ${event.errorCode}). Choose Events to try another clip." } },
-      text(live ? "${environment.disallowVideo ? 'Video is unavailable on this display.' : 'Connecting to live camera…'}"
-        : "${environment.disallowVideo ? 'Video is unavailable on this display.' : 'Loading recording…'}", "3.7vh",
+      text("${environment.disallowVideo ? 'Video is unavailable on this display.' : 'Loading recording…'}", "3.7vh",
         { id: "status", height: "7vh", width: "100%", maxLines: 1 }),
-      { type: "Container", direction: "row", width: "100%", items: live
-        ? [...cameraButtons(liveCameras, selected, true),
-          button("Events", send("camera", selected))]
-        : [button("Events", send("camera", selected)), button("Live", send("live", selected)),
+      { type: "Container", direction: "row", width: "100%",
+        items: [button("Events", send("camera", selected)), button("Live", send("live", selected)),
           button("Pause", control("pause")), button("Play", control("play"))] }
     ]
   }, { title: camera.name + "  ·  " + title, clip: url });

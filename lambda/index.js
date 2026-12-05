@@ -36,7 +36,7 @@ function buildHandler(connect = withHomeAssistant) {
     let live = intent === "LiveCameraIntent";
     if (intent === "ChooseCameraIntent") {
       const token = envelope.context?.[apl]?.token || "";
-      return visual(cameraPicker(cameras, selected, token.startsWith("live-") || token === "cameras-live"), attrs);
+      return visual(cameraPicker(cameras, selected, token === "cameras-live"), attrs);
     }
     if (req.type === apl + ".UserEvent") {
       const [action, index, id] = req.arguments || [];
@@ -79,12 +79,17 @@ function buildHandler(connect = withHomeAssistant) {
     }
 
     const camera = cameras[selected];
+    if (live && !system.device.supportedInterfaces.VideoApp) {
+      return say("This display can't open the native live player. Say show events to see recordings.", false);
+    }
     const wantsVideo = position !== undefined || playId !== undefined;
     try {
       return await connect(system.user.accessToken, async call => {
         if (live) {
           const url = await liveUrl(call, camera);
-          return visual(player(camera, selected, "Live", url, cameras), { camera: selected });
+          return visual({ type: "VideoApp.Launch", videoItem: {
+            source: url, metadata: { title: camera.name, subtitle: "Camera Review · Live" }
+          } }, { camera: selected });
         }
         let events = attrs.camera === selected ? attrs.events : undefined;
         if (!wantsVideo || intent === "LatestEventIntent" || !Array.isArray(events)) {

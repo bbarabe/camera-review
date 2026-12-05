@@ -25,7 +25,7 @@ const handler = buildHandler(async (token, work) => {
 });
 function request(type, params = {}, attrs = {}) {
   return { request: { type, ...params }, session: { attributes: attrs },
-    context: { System: { user: { accessToken: "fixture-token" }, device: { supportedInterfaces: { [apl]: {} } } } } };
+    context: { System: { user: { accessToken: "fixture-token" }, device: { supportedInterfaces: { [apl]: {}, VideoApp: {} } } } } };
 }
 
 test("native camera list, duplicate detection, touch selection and pause", async () => {
@@ -106,7 +106,7 @@ test("list and video have explicit display dimensions", async () => {
   assert.equal(screen.items.find(component => component.type === "Video").height, "70vh");
 });
 
-test("live view uses an HLS stream for the selected camera, then Events returns to that camera", async () => {
+test("touch and voice launch the native live player with the selected camera", async () => {
   const calls = [];
   const live = buildHandler(async (_, work) => work(async (type, args) => {
     calls.push([type, args.media_content_id]);
@@ -115,14 +115,21 @@ test("live view uses an HLS stream for the selected camera, then Events returns 
   }));
   const result = await live(request(apl + ".UserEvent", { arguments: ["live", 2] }));
   const view = result.response.directives[0];
-  assert.equal(view.token, "live-2");
-  assert.equal(view.datasources.review.properties.clip, origin + "/api/hls/sample/master_playlist.m3u8");
+  assert.equal(view.type, "VideoApp.Launch");
+  assert.equal(view.videoItem.source, origin + "/api/hls/sample/master_playlist.m3u8");
+  assert.equal(view.videoItem.metadata.title, cameras[2].name);
+  assert.equal(result.response.directives.length, 1);
+  assert.ok(!Object.hasOwn(result.response, "shouldEndSession"));
   assert.equal(calls[0][1], "media-source://camera/" + cameras[2].entity);
-  assert.equal(view.document.mainTemplate.item.items.at(-1).items.length, cameras.length > 4 ? 2 : cameras.length + 1);
   const list = await live(request(apl + ".UserEvent", { arguments: ["camera", 2] }, result.sessionAttributes));
   assert.equal(list.response.directives[0].token, "events-2");
   const voice = await live(request("IntentRequest", { intent: { name: "LiveCameraIntent", slots: { camera: { value: cameras[3].name } } } }));
-  assert.equal(voice.response.directives[0].token, "live-3");
+  assert.equal(voice.response.directives[0].videoItem.metadata.title, cameras[3].name);
+  const unsupported = request(apl + ".UserEvent", { arguments: ["live", 2] });
+  delete unsupported.context.System.device.supportedInterfaces.VideoApp;
+  const before = calls.length;
+  assert.match((await live(unsupported)).response.outputSpeech.text, /native live player/);
+  assert.equal(calls.length, before);
 });
 
 test("nine cameras fit in three rows and each tile opens the selected camera and mode", async () => {
