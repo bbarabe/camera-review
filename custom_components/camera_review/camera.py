@@ -62,6 +62,9 @@ class ActivityCamera(Camera):
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
         await self.mosaic.start()
+        # Core first checks providers before async_added_to_hass, when our
+        # loopback source has no URL yet. Register the now-ready source.
+        await self.async_refresh_providers(write_state=False)
         self.async_on_remove(self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._stop))
         recent = {}
         for signal, entity_id in self.signals.items():
