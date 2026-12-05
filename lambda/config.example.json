@@ -1,0 +1,9 @@
+{
+  "origin": "https://example.invalid",
+  "cameras": [
+    { "name": "Gate", "entity": "camera.gate", "source": "media-source://unifiprotect/example-recorder:browse:example-gate" },
+    { "name": "Driveway", "entity": "camera.driveway", "source": "media-source://unifiprotect/example-recorder:browse:example-driveway" },
+    { "name": "Parking", "entity": "camera.parking", "source": "media-source://unifiprotect/example-recorder:browse:example-parking" },
+    { "name": "Street", "entity": "camera.street", "source": "media-source://unifiprotect/example-recorder:browse:example-street" }
+  ]
+}

@@ -1,0 +1,10 @@
+node_modules/
+*.zip
+lambda/config.json
+HOUSEHOLD.md
+__pycache__/
+.pytest_cache/
+.venv/
+.env
+*.mp4
+*.m3u8

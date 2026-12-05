@@ -1,0 +1,109 @@
+const { cameras } = require("./settings");
+const { withHomeAssistant, recentEvents, playbackUrl, liveUrl, belongsToRecorder } = require("./protect");
+const { apl, control, eventList, player } = require("./views");
+
+function say(message, end = true) {
+  return { version: "1.0", response: { shouldEndSession: end, outputSpeech: { type: "PlainText", text: message } } };
+}
+function visual(directive, attrs) {
+  return { version: "1.0", sessionAttributes: attrs, response: { directives: [directive] } };
+}
+function validCamera(index) {
+  return Number.isInteger(index) && index >= 0 && index < cameras.length;
+}
+
+function buildHandler(connect = withHomeAssistant) {
+  return async function handler(envelope) {
+    const req = envelope.request;
+    const system = envelope.context?.System;
+    const attrs = envelope.session?.attributes || {};
+    const intent = req.intent?.name;
+    if (req.type === "SessionEndedRequest" || ["AMAZON.CancelIntent", "AMAZON.StopIntent"].includes(intent)) {
+      return { version: "1.0", response: { shouldEndSession: true } };
+    }
+    if (!system?.device?.supportedInterfaces?.[apl]) return say("Open Camera Review on your Echo Show to see recordings.");
+    if (!system.user?.accessToken) {
+      const result = say("Link Camera Review to Home Assistant in the Alexa app, then open it again.");
+      result.response.card = { type: "LinkAccount" };
+      return result;
+    }
+    if (intent === "AMAZON.HelpIntent") {
+      return say("Choose a camera, then tap Watch live or a recording. Say Events to return to its recordings.", false);
+    }
+    let selected = validCamera(attrs.camera) ? attrs.camera : 0;
+    let playId;
+    let position;
+    let live = intent === "LiveCameraIntent";
+    if (req.type === apl + ".UserEvent") {
+      const [action, index, id] = req.arguments || [];
+      if (!validCamera(index)) return say("Open Camera Review again to refresh your cameras.");
+      selected = index;
+      if (action === "play") playId = id;
+      else if (action === "live") live = true;
+      else if (action !== "camera") return say("Select a camera or a recording.", false);
+    } else if (req.type === "IntentRequest") {
+      switch (intent) {
+        case "CameraEventsIntent":
+        case "LiveCameraIntent": {
+          const slot = req.intent.slots?.camera;
+          if (live && !slot?.value) break;
+          const name = slot?.resolutions?.resolutionsPerAuthority?.[0]?.values?.[0]?.value?.name || slot?.value;
+          selected = cameras.findIndex(c => c.name.toLowerCase() === String(name).toLowerCase());
+          if (selected < 0) return say("Choose Gate, Driveway, Parking, or Street.", false);
+          break;
+        }
+        case "LatestEventIntent": position = 1; break;
+        case "PlayEventIntent":
+          position = Number(req.intent.slots?.number?.value);
+          if (!Number.isInteger(position) || position < 1 || position > 6) return say("Choose an event number from one through six.", false);
+          break;
+        case "AMAZON.PauseIntent":
+        case "AMAZON.ResumeIntent": {
+          const token = envelope.context?.[apl]?.token;
+          if (token !== "player-" + selected) return say("Choose a recording first.", false);
+          return visual({ type: apl + ".ExecuteCommands", token,
+            commands: [control(intent === "AMAZON.PauseIntent" ? "pause" : "play")] }, attrs);
+        }
+        case "ListEventsIntent": break;
+        default: return say("Say show Gate events, or select a camera on the screen.", false);
+      }
+    } else if (req.type !== "LaunchRequest") {
+      return { version: "1.0", response: {} };
+    }
+
+    const camera = cameras[selected];
+    const wantsVideo = position !== undefined || playId !== undefined;
+    try {
+      return await connect(system.user.accessToken, async call => {
+        if (live) {
+          const url = await liveUrl(call, camera);
+          return visual(player(camera, selected, "Live", url, cameras), { camera: selected });
+        }
+        let events = attrs.camera === selected ? attrs.events : undefined;
+        if (!wantsVideo || intent === "LatestEventIntent" || !Array.isArray(events)) {
+          events = await recentEvents(call, camera, !wantsVideo);
+        }
+        const state = { camera: selected, events: events.map(({ id, title }) => ({ id, title })) };
+        if (!wantsVideo) return visual(eventList(cameras, selected, events), state);
+
+        // Select the exact event shown, even if a newer detection arrived after render.
+        const event = position === undefined ? events.find(e => e.id === playId) : events[position - 1];
+        if (!event || !belongsToRecorder(camera, event.id)) return say("That recording is unavailable. Say show events to refresh.", false);
+        const url = await playbackUrl(call, camera, event.id);
+        return visual(player(camera, selected, event.title, url), state);
+      });
+    } catch (error) {
+      if (error.message === "Account link expired") {
+        const result = say("Please relink Home Assistant in the Alexa app.");
+        result.response.card = { type: "LinkAccount" };
+        return result;
+      }
+      if (live) return say("The live feed is unavailable. Say show events or choose another camera.", false);
+      return say(wantsVideo ? "Protect could not open that recording. Say show events to choose another."
+        : "I couldn't load the recordings from Home Assistant. Try opening Camera Review again.", false);
+    }
+  };
+}
+
+exports.buildHandler = buildHandler;
+exports.handler = buildHandler();

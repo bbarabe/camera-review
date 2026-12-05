@@ -1,0 +1,125 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "camera review",
+      "intents": [
+        {
+          "name": "LiveCameraIntent",
+          "slots": [{ "name": "camera", "type": "CAMERA_LOCATION" }],
+          "samples": ["watch live", "show live video", "show {camera} live", "watch {camera} live", "show the live feed from {camera}"]
+        },
+        {
+          "name": "CameraEventsIntent",
+          "slots": [
+            {
+              "name": "camera",
+              "type": "CAMERA_LOCATION"
+            }
+          ],
+          "samples": [
+            "show {camera} events",
+            "show recordings from {camera}",
+            "what happened at the {camera}",
+            "{camera} events"
+          ]
+        },
+        {
+          "name": "ListEventsIntent",
+          "samples": [
+            "show events",
+            "show recordings",
+            "go back to events",
+            "refresh events"
+          ]
+        },
+        {
+          "name": "PlayEventIntent",
+          "slots": [
+            {
+              "name": "number",
+              "type": "AMAZON.NUMBER"
+            }
+          ],
+          "samples": [
+            "play event {number}",
+            "play recording {number}",
+            "play number {number}"
+          ]
+        },
+        {
+          "name": "LatestEventIntent",
+          "samples": [
+            "play the latest event",
+            "play the most recent recording"
+          ]
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.PauseIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.ResumeIntent",
+          "samples": []
+        }
+      ],
+      "types": [
+        {
+          "name": "CAMERA_LOCATION",
+          "values": [
+            {
+              "name": {
+                "value": "Gate",
+                "synonyms": [
+                  "gate view",
+                  "gate camera"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Driveway",
+                "synonyms": [
+                  "driveway PTZ",
+                  "driveway camera"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Parking",
+                "synonyms": [
+                  "parking camera"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Street",
+                "synonyms": [
+                  "street zoom",
+                  "street camera"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

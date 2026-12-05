@@ -1,0 +1,13 @@
+{
+  "title": "Camera Review",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose cameras",
+        "description": "Choose the UniFi Protect camera entities used by the Alexa skill. Recordings are converted locally when selected.",
+        "data": { "cameras": "Cameras" }
+      }
+    },
+    "abort": { "single_instance_allowed": "Camera Review is already configured." }
+  }
+}
