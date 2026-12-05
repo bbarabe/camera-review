@@ -29,7 +29,7 @@ function request(type, params = {}, attrs = {}) {
 }
 
 test("native camera list, duplicate detection, touch selection and pause", async () => {
-  const list = await handler(request("LaunchRequest"));
+  const list = await handler(request("IntentRequest", { intent: { name: "ListEventsIntent" } }));
   const menu = list.response.directives[0];
   assert.equal(menu.type, apl + ".RenderDocument");
   assert.equal(menu.datasources.review.properties.events.length, 1);
@@ -95,7 +95,7 @@ test("a verified private media copy plays only for its matching event", async ()
 });
 
 test("list and video have explicit display dimensions", async () => {
-  const menu = (await handler(request("LaunchRequest"))).response.directives[0].document.mainTemplate.item;
+  const menu = (await handler(request("IntentRequest", { intent: { name: "ListEventsIntent" } }))).response.directives[0].document.mainTemplate.item;
   const screen = (await handler(request("IntentRequest", { intent: { name: "LatestEventIntent" } }))).response
     .directives[0].document.mainTemplate.item;
   for (const view of [menu, screen]) {
@@ -106,43 +106,48 @@ test("list and video have explicit display dimensions", async () => {
   assert.equal(screen.items.find(component => component.type === "Video").height, "70vh");
 });
 
-test("touch and voice launch the native live player with the selected camera", async () => {
+test("native handoff ends the session and sends only the selected camera or the grid", async () => {
   const calls = [];
-  const live = buildHandler(async (_, work) => work(async (type, args) => {
-    calls.push([type, args.media_content_id]);
-    if (type === "media_source/browse_media") return { children: [] };
-    return { url: "/api/hls/sample/master_playlist.m3u8", mime_type: "application/vnd.apple.mpegurl" };
-  }));
-  const result = await live(request(apl + ".UserEvent", { arguments: ["live", 2] }));
-  const view = result.response.directives[0];
-  assert.equal(view.type, "VideoApp.Launch");
-  assert.equal(view.videoItem.source, origin + "/api/hls/sample/master_playlist.m3u8");
-  assert.equal(view.videoItem.metadata.title, cameras[2].name);
-  assert.equal(result.response.directives.length, 1);
-  assert.ok(!Object.hasOwn(result.response, "shouldEndSession"));
-  assert.equal(calls[0][1], "media-source://camera/" + cameras[2].entity);
-  const list = await live(request(apl + ".UserEvent", { arguments: ["camera", 2] }, result.sessionAttributes));
-  assert.equal(list.response.directives[0].token, "events-2");
-  const voice = await live(request("IntentRequest", { intent: { name: "LiveCameraIntent", slots: { camera: { value: cameras[3].name } } } }));
-  assert.equal(voice.response.directives[0].videoItem.metadata.title, cameras[3].name);
-  const unsupported = request(apl + ".UserEvent", { arguments: ["live", 2] });
-  delete unsupported.context.System.device.supportedInterfaces.VideoApp;
+  const live = buildHandler(async (_, work) => work((type, args) => calls.push({ type, ...args })));
+  for (const [action, expected] of [["live", cameras[2].entity], ["monitor", "monitor"]]) {
+    const touch = request(apl + ".UserEvent", { arguments: [action, 2] });
+    delete touch.context.System.device.supportedInterfaces.VideoApp;
+    assert.deepEqual((await live(touch)).response, { shouldEndSession: true });
+    assert.equal(calls.at(-1).type, "call_service");
+    assert.equal(calls.at(-1).service, "turn_on");
+    assert.equal(calls.at(-1).service_data.variables.view, expected);
+  }
+  await live(request("IntentRequest", { intent: { name: "LiveMonitorIntent" } }));
+  assert.equal(calls.at(-1).service_data.variables.view, "monitor");
+  await live(request("IntentRequest", { intent: { name: "LiveCameraIntent", slots: {camera: {value: cameras[1].name}} } }));
+  assert.equal(calls.at(-1).service_data.variables.view, cameras[1].entity);
   const before = calls.length;
-  assert.match((await live(unsupported)).response.outputSpeech.text, /native live player/);
+  await live(request(apl + ".UserEvent", { arguments: ["live", 999] }));
   assert.equal(calls.length, before);
 });
 
-test("nine cameras fit in three rows and each tile opens the selected camera and mode", async () => {
+test("Protect opens on a camera picker with a single tap to the grid", async () => {
+  const home = await handler(request("LaunchRequest"));
+  assert.equal(home.response.directives[0].token, "cameras-events");
   const nine = Array.from({ length: 9 }, (_, i) => ({ name: "Camera " + (i + 1) }));
-  for (const live of [false, true]) {
-    const body = cameraPicker(nine, 5, live).document.mainTemplate.item;
-    const rows = body.items.at(-1).item.items;
-    assert.deepEqual(rows.map(row => row.items.length), [3, 3, 3]);
-    assert.deepEqual(rows.flatMap(row => row.items.map(tile => tile.onPress.arguments)),
-      nine.map((_, i) => [live ? "live" : "camera", i]));
-    const picker = await handler(request(apl + ".UserEvent", { arguments: [live ? "pick-live" : "pick-events", 2] }));
-    assert.equal(picker.response.directives[0].token, live ? "cameras-live" : "cameras-events");
-  }
+  const body = cameraPicker(nine, 5, "Example Show").document.mainTemplate.item;
+  assert.deepEqual(body.items[0].items.at(-1).onPress.arguments, ["monitor", 5]);
+  const rows = body.items.at(-1).item.items;
+  assert.deepEqual(rows.map(row => row.items.length), [3, 3, 3]);
+  assert.deepEqual(rows.flatMap(row => row.items.map(tile => tile.onPress.arguments)), nine.map((_, i) => ["camera", i]));
+});
+
+test("motion-only recordings use the camera's motion folder and omit individual live", async () => {
+  const camera = { ...cameras[0], recordingsOnly: true, eventType: "motion" };
+  const events = await recentEvents((type, args) => {
+    assert.equal(args.media_content_id, camera.source + ":motion:recent:1");
+    return { children: [example] };
+  }, camera, false);
+  assert.equal(events.length, 1);
+  const { eventList } = require("../lambda/views");
+  const view = JSON.stringify(eventList([camera], 0, events));
+  assert.ok(!view.includes("Watch live"));
+  assert.ok(view.includes("monitor"));
 });
 
 test("an installed converter resolves the selected event without probing or copying it from Lambda", async () => {

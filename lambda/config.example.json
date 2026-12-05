@@ -1,5 +1,7 @@
 {
   "origin": "https://example.invalid",
+  "liveScript": "script.protect_open_live_view",
+  "displayName": "Example Show",
   "cameras": [
     { "name": "Gate", "entity": "camera.gate", "source": "media-source://unifiprotect/example-recorder:browse:example-gate" },
     { "name": "Driveway", "entity": "camera.driveway", "source": "media-source://unifiprotect/example-recorder:browse:example-driveway" },

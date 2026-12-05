@@ -8,6 +8,10 @@
           "samples": ["choose a camera", "switch cameras", "show my cameras"]
         },
         {
+          "name": "LiveMonitorIntent",
+          "samples": ["live", "show the activity monitor", "show the live grid", "show all four cameras"]
+        },
+        {
           "name": "LiveCameraIntent",
           "slots": [{ "name": "camera", "type": "CAMERA_LOCATION" }],
           "samples": ["watch live", "show live video", "show {camera} live", "watch {camera} live", "show the live feed from {camera}"]

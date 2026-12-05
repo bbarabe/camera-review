@@ -1,6 +1,6 @@
 # Camera Review
 
-Camera Review creates an **Activity Monitor** camera in Home Assistant and provides a companion Alexa skill for recorded events. Say **“Alexa, show Activity Monitor”** to watch the four most recently active cameras. To browse a camera’s recordings, say “Alexa, ask Camera Review to show Parking events,” using your camera name.
+Camera Review creates an **Activity Monitor** camera in Home Assistant and provides a native Protect camera picker for live views and recorded events on Echo Show. Say **“Alexa, show Activity Monitor”** to watch the four most recently active cameras. To browse a camera’s recordings, say “Alexa, ask Camera Review to show Parking events,” using your camera name.
 
 ## Activity Monitor
 
@@ -12,10 +12,11 @@ Expose the **Activity Monitor** camera to Alexa under **Settings → Voice assis
 
 ## How playback works
 
-With five or more cameras, tap **Cameras** to open a three-column picker. Select **Live** or **Events**, then tap a camera. You can also say “choose a camera.”
+The skill opens on **Protect**. Tap **Live** for the four-camera Activity Monitor. Tap a camera to browse recordings and **Watch live** for that individual camera. The live destination appears on the picker and event list. To return from the native viewer, say “Alexa, open Camera Review.” The skill ends its session when it requests live video.
 
-- The skill’s single-camera **Watch live** control requires the optional VideoApp interface. Some Echo Show requests omit this interface. Activity Monitor uses Alexa’s smart-home camera integration independently. [VideoApp reference](https://developer.amazon.com/en-US/docs/alexa/custom-skills/videoapp-interface-reference.html)
-- **Events** lists up to six distinct, completed Protect object detections for the last day. Selecting one requests a signed MP4 endpoint from the Camera Review integration. On the first request Home Assistant exports the event from the recorder over the local network and uses FFmpeg to create a fast-start H.264/AAC MP4 at up to 1280 × 720. HTTP byte ranges support the Echo player. Conversion time depends on the recording length and the Home Assistant host.
+To change a tile while the grid is playing, expose the integration's **[camera name] on monitor** buttons to Alexa. Say “Alexa, turn on Front Door on monitor,” using the button's exposed name. The button refreshes that camera's activity time. A camera already on screen keeps its position. The remaining tiles continue following motion.
+
+- **Events** lists up to six distinct, completed Protect detections for the last day. A motion-only camera can browse its motion recordings using the per-camera configuration below. Selecting one requests a signed MP4 endpoint from the Camera Review integration. On the first request Home Assistant exports the event from the recorder over the local network and uses FFmpeg to create a fast-start H.264/AAC MP4 at up to 1280 × 720. HTTP byte ranges support the Echo player. Conversion time depends on the recording length and the Home Assistant host.
 - **Storage and access** are local to Home Assistant. The integration checks the selected entity, the linked user’s read permission and the event camera before exporting. Simultaneous requests for the same event share a conversion. It runs one conversion at a time and keeps at most eight temporary jobs. Successful copies expire after ten minutes. The spike accepts events up to ten minutes long. The skill keeps tokens and media links out of its session attributes.
 
 ## Install the Home Assistant integration
@@ -28,13 +29,39 @@ Use an existing UniFi Protect integration that can browse event recordings and a
 
 ## Deploy the companion Alexa skill
 
-1. Create a private Alexa-hosted custom skill named **Camera Review** with a Node.js runtime and US English. Under **Interfaces**, enable **Video App** and **Alexa Presentation Language** for landscape displays. Save the interfaces. Import `model/en-US.json` in the interaction model JSON editor, save and build. Adjust the camera slot names and synonyms if your camera labels differ.
+1. Create a private Alexa-hosted custom skill named **Camera Review** with a Node.js runtime and US English. Under **Interfaces**, enable **Alexa Presentation Language** for landscape displays. Save the interfaces. Import `model/en-US.json` in the interaction model JSON editor, save and build. Adjust the camera slot names and synonyms if your camera labels differ.
 2. Copy `lambda/config.example.json` to `lambda/config.json`. Enter the HTTPS origin your Show can reach, the camera entity IDs and each camera’s Protect media browser ID. To find the IDs, browse the `media-source://unifiprotect` root with Home Assistant’s `media_source/browse_media` WebSocket command, open the recorder and read the camera entries. Keep the local configuration and generated ZIP private.
 3. Run `python scripts/package_skill.py`. It generates `camera-review.zip` and `model/en-US.private.json` with the configured camera names and optional per-camera `synonyms`. In the Alexa developer console, import the private model in the JSON editor and choose **Save** and **Build Skill**. Under **Code → Import Code**, import the ZIP and choose **Deploy**. Alexa-hosted installs the pinned dependency.
 4. Configure OAuth **Authorization Code Grant** against the same Home Assistant origin, using `/auth/authorize` and `/auth/token`, credentials in the request body and the scope `intent`. Use the Alexa regional client ID appropriate for your account. For US accounts it is `https://pitangui.amazon.com/` including the trailing slash. The linked token carries that HA user’s permissions. [Home Assistant account linking](https://www.home-assistant.io/integrations/alexa.intent/#account-linking)
 5. Enable **Development** testing. Enable the development skill in the Alexa mobile app with the account used on the Echo Show and link Home Assistant. Say **“Alexa, open Camera Review.”**
 
 Install the Alexa and Home Assistant components independently. If the integration is absent, the skill can still use a matching private My media file named `camera-review-<event-id>.mp4` or try the original Protect export. When diagnosing playback, compare the same event in the Protect media browser and check the codec and range support of the selected source.
+
+## Configure live handoff
+
+Set `liveScript` to the Home Assistant script that opens a view and `displayName` to the Echo it targets. The skill starts the script with the variable `view`, containing either `monitor` or the selected camera entity ID. Create the script in Home Assistant with a fixed mapping of permitted views to their exposed Alexa camera names. The delay gives the skill time to relinquish the display. The Echo entity must support Alexa Media Player custom commands. Example script body:
+
+```yaml
+alias: Protect open live view
+mode: restart
+variables:
+  views:
+    monitor: Activity Monitor
+    camera.example_front: Example Front Camera
+sequence:
+  - condition: template
+    value_template: "{{ view is defined and view is string and view in views }}"
+  - delay:
+      seconds: 2
+  - action: media_player.play_media
+    target:
+      entity_id: media_player.example_show
+    data:
+      media_content_type: custom
+      media_content_id: "Show {{ views[view] }}"
+```
+
+Select live sources and any additional recordings-only cameras using **Reconfigure** on the integration. For a recordings-only camera set `"recordingsOnly": true` in the private skill configuration. For a camera with motion recordings instead of object detections, also set `"eventType": "motion"`.
 
 ## Development
 

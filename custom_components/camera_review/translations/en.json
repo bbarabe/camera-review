@@ -5,9 +5,14 @@
       "user": {
         "title": "Choose cameras",
         "description": "Choose the UniFi Protect camera entities used by the Alexa skill. Recordings are converted locally when selected.",
-        "data": { "cameras": "Cameras" }
+        "data": { "cameras": "Live and recordings", "recordings_only": "Additional cameras for recordings only" }
+      },
+      "reconfigure": {
+        "title": "Choose cameras",
+        "description": "Select the cameras available for recordings and the activity monitor.",
+        "data": { "cameras": "Live and recordings", "recordings_only": "Additional cameras for recordings only" }
       }
     },
-    "abort": { "single_instance_allowed": "Camera Review is already configured." }
+    "abort": { "single_instance_allowed": "Camera Review is already configured.", "reconfigure_successful": "Camera selection updated." }
   }
 }

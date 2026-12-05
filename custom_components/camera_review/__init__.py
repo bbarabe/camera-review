@@ -24,21 +24,36 @@ CACHE_SECONDS = 600
 MAX_CACHED = 8
 
 
+def live_cameras(hass, entry):
+    """Yield one configured live source and its Protect device per physical camera."""
+    entities = er.async_get(hass)
+    devices = dr.async_get(hass)
+    seen = set()
+    for entity_id in entry.data["cameras"]:
+        source = entities.async_get(entity_id)
+        if not source or source.disabled_by or source.platform != "unifiprotect" or not source.device_id:
+            continue
+        device = devices.async_get(source.device_id)
+        if device and device.id not in seen:
+            seen.add(device.id)
+            yield source, device
+
+
 async def async_setup(hass, config):
     hass.http.register_view(ClipView(hass))
     return True
 
 
 async def async_setup_entry(hass, entry):
-    cache = ClipCache(hass, entry.data["cameras"])
+    cache = ClipCache(hass, [*entry.data["cameras"], *entry.data.get("recordings_only", [])])
     hass.data[DOMAIN] = cache
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, cache.close))
-    await hass.config_entries.async_forward_entry_setups(entry, ["camera"])
+    await hass.config_entries.async_forward_entry_setups(entry, ["camera", "button"])
     return True
 
 
 async def async_unload_entry(hass, entry):
-    if not await hass.config_entries.async_unload_platforms(entry, ["camera"]):
+    if not await hass.config_entries.async_unload_platforms(entry, ["camera", "button"]):
         return False
     await hass.data.pop(DOMAIN).close()
     return True

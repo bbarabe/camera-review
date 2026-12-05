@@ -30,19 +30,19 @@ function render(token, body, data = {}) {
   };
 }
 
-function cameraPicker(cameras, selected, live) {
+function cameraPicker(cameras, selected, displayName) {
   const rows = [];
   for (let start = 0; start < cameras.length; start += 3) {
     rows.push({ type: "Container", direction: "row", width: "100%", spacing: 8,
       items: cameras.slice(start, start + 3).map((c, i) =>
-        button(c.name, send(live ? "live" : "camera", start + i), start + i === selected, "17vh")) });
+        button(c.name, send("camera", start + i), start + i === selected, "17vh")) });
   }
-  return render("cameras-" + (live ? "live" : "events"), {
+  return render("cameras-events", {
     type: "Container", padding: "3vh", items: [
-      text("Choose a camera", "6vh"),
       { type: "Container", direction: "row", width: "100%", paddingBottom: 12, items: [
-        button("Live", send("pick-live", selected), live),
-        button("Events", send("pick-events", selected), !live) ] },
+        text("Protect", "7vh", { width: "67%" }), button("Live", send("monitor", selected)) ] },
+      text(displayName ? "Live on " + displayName + " · Choose a camera for events" : "Choose a camera for events",
+        "3.6vh", { color: "#b8c9d3" }),
       { type: "ScrollView", width: "100%", height: 0, grow: 1,
         item: { type: "Container", width: "100%", items: rows } }
     ]
@@ -56,13 +56,13 @@ function cameraButtons(cameras, selected) {
   return cameras.map((c, i) => button(c.name, send("camera", i), i === selected));
 }
 
-function eventList(cameras, selected, events) {
+function eventList(cameras, selected, events, displayName) {
   const camera = cameras[selected];
   const rows = events.map((event, index) => {
     const parts = event.title.split(/\s+Object Detection\s*[-–]?\s*/i);
     return {
       number: index + 1, id: event.id, image: event.image,
-      description: parts[1] || "Recording", time: parts[0]
+      description: parts[1] || (/motion/i.test(event.title) ? "Motion" : "Recording"), time: parts[0]
     };
   });
   const eventRow = {
@@ -84,8 +84,10 @@ function eventList(cameras, selected, events) {
   return render("events-" + selected, {
     type: "Container", padding: "2.5vh", items: [
       { type: "Container", direction: "row", width: "100%", alignItems: "center", items: [
-        text(camera.name + " events", "6vh", { width: "70%", maxLines: 1 }),
-        button("Watch live", send("live", selected)) ] },
+        text(camera.name + " events", "5.4vh", { width: "52%", maxLines: 1 }),
+        button("Live", send("monitor", selected)),
+        ...(camera.recordingsOnly ? [] : [button("Watch live", send("live", selected))]) ] },
+      ...(displayName ? [text("Live on " + displayName, "3.5vh", { color: "#b8c9d3" })] : []),
       { type: "Container", direction: "row", width: "100%", paddingTop: 8, paddingBottom: 8,
         items: cameraButtons(cameras, selected) },
       rows.length ? { type: "Sequence", width: "100%", height: 0, grow: 1, data: "${payload.review.properties.events}", items: [eventRow] }
@@ -107,7 +109,7 @@ function player(camera, selected, title, url) {
       text("${environment.disallowVideo ? 'Video is unavailable on this display.' : 'Loading recording…'}", "3.7vh",
         { id: "status", height: "7vh", width: "100%", maxLines: 1 }),
       { type: "Container", direction: "row", width: "100%",
-        items: [button("Events", send("camera", selected)), button("Live", send("live", selected)),
+        items: [button("Events", send("camera", selected)), button("Live", send("monitor", selected)),
           button("Pause", control("pause")), button("Play", control("play"))] }
     ]
   }, { title: camera.name + "  ·  " + title, clip: url });

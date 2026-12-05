@@ -97,18 +97,6 @@ function acceptsRanges(url) {
   });
 }
 
-async function liveUrl(call, camera) {
-  const media = await call("media_source/resolve_media", {
-    media_content_id: "media-source://camera/" + camera.entity, expires: 300
-  });
-  const url = new URL(media.url, config.origin);
-  if (!/^\/api\/hls\/[\w-]+\/master_playlist\.m3u8$/.test(url.pathname) ||
-      !["application/vnd.apple.mpegurl", "application/x-mpegurl"].includes(media.mime_type.toLowerCase())) {
-    throw new Error("Camera did not provide an HLS live feed");
-  }
-  return config.origin + url.pathname + url.search;
-}
-
 async function playbackUrl(call, camera, eventId, probe = acceptsRanges) {
   if (!belongsToRecorder(camera, eventId)) throw new Error("Invalid recording");
   const id = eventId.split(":").pop();
@@ -139,7 +127,7 @@ async function playbackUrl(call, camera, eventId, probe = acceptsRanges) {
 
 async function recentEvents(call, camera, withImages = true) {
   const folder = await call("media_source/browse_media", {
-    media_content_id: camera.source + ":smart:recent:1"
+    media_content_id: camera.source + (camera.eventType === "motion" ? ":motion:recent:1" : ":smart:recent:1")
   });
   const seen = new Set();
   const events = [];
@@ -160,4 +148,4 @@ async function recentEvents(call, camera, withImages = true) {
   }));
 }
 
-module.exports = { withHomeAssistant, recentEvents, mediaUrl, liveUrl, playbackUrl, belongsToRecorder };
+module.exports = { withHomeAssistant, recentEvents, mediaUrl, playbackUrl, belongsToRecorder };

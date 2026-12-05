@@ -1,31 +1,26 @@
 """A single stream following the four most recently active Protect cameras."""
 from functools import partial
+from time import time
 
 from homeassistant.components.camera import Camera, CameraEntityFeature, async_get_stream_source
 from homeassistant.components.ffmpeg import get_ffmpeg_manager
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import callback
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util.dt import parse_datetime
 
 from .activity import ActivityTiles
+from . import live_cameras
 from .mosaic import Mosaic
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
     registry = er.async_get(hass)
-    devices = dr.async_get(hass)
     names, signals = {}, {}
-    seen_devices = set()
-    for entity_id in entry.data["cameras"]:
-        camera = registry.async_get(entity_id)
-        if not camera or camera.platform != "unifiprotect" or camera.disabled_by or not camera.device_id:
-            continue
-        device = devices.async_get(camera.device_id)
-        if not device or device.id in seen_devices:
-            continue
-        seen_devices.add(device.id)
+    for camera, device in live_cameras(hass, entry):
+        entity_id = camera.entity_id
         names[entity_id] = device.name_by_user or device.name or entity_id
         for item in er.async_entries_for_device(registry, device.id):
             if item.platform != "unifiprotect" or item.disabled_by:
@@ -49,6 +44,7 @@ class ActivityCamera(Camera):
         super().__init__()
         self._attr_unique_id = f"{entry.entry_id}_activity_monitor"
         self.signals = signals
+        self.focus_signal = f"camera_review_focus_{entry.entry_id}"
         self.selection = ActivityTiles()
         self.mosaic = Mosaic(get_ffmpeg_manager(hass).binary, self.selection, names,
                              partial(async_get_stream_source, hass))
@@ -73,6 +69,12 @@ class ActivityCamera(Camera):
         for entity_id in sorted(recent, key=recent.get, reverse=True):
             self.selection.record(entity_id, recent[entity_id])
         self.async_on_remove(async_track_state_change_event(self.hass, list(self.signals), self._activity))
+        self.async_on_remove(async_dispatcher_connect(self.hass, self.focus_signal, self._focus))
+
+    @callback
+    def _focus(self, entity_id):
+        if entity_id in self.mosaic.names and self.selection.record(entity_id, time()):
+            self.async_write_ha_state()
 
     @callback
     def _activity(self, event):

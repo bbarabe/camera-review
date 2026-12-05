@@ -1,5 +1,5 @@
-const { cameras } = require("./settings");
-const { withHomeAssistant, recentEvents, playbackUrl, liveUrl, belongsToRecorder } = require("./protect");
+const { cameras, liveScript, displayName } = require("./settings");
+const { withHomeAssistant, recentEvents, playbackUrl, belongsToRecorder } = require("./protect");
 const { apl, control, cameraPicker, eventList, player } = require("./views");
 
 function say(message, end = true) {
@@ -28,35 +28,36 @@ function buildHandler(connect = withHomeAssistant) {
       return result;
     }
     if (intent === "AMAZON.HelpIntent") {
-      return say("Choose a camera, then tap Watch live or a recording. Say Events to return to its recordings.", false);
+      return say("Live opens the four-camera monitor. Choose a camera for recordings or tap Watch live for that camera.", false);
     }
     let selected = validCamera(attrs.camera) ? attrs.camera : 0;
     let playId;
     let position;
-    let live = intent === "LiveCameraIntent";
+    let live = intent === "LiveMonitorIntent" ? "monitor" : intent === "LiveCameraIntent" ? "camera" : null;
     if (intent === "ChooseCameraIntent") {
-      const token = envelope.context?.[apl]?.token || "";
-      return visual(cameraPicker(cameras, selected, token === "cameras-live"), attrs);
+      return visual(cameraPicker(cameras, selected, displayName), attrs);
     }
     if (req.type === apl + ".UserEvent") {
       const [action, index, id] = req.arguments || [];
       if (!validCamera(index)) return say("Open Camera Review again to refresh your cameras.");
       selected = index;
-      if (action === "pick-live" || action === "pick-events") {
-        return visual(cameraPicker(cameras, selected, action === "pick-live"), { camera: selected });
+      if (action === "pick-events") {
+        return visual(cameraPicker(cameras, selected, displayName), { camera: selected });
       }
       if (action === "play") playId = id;
-      else if (action === "live") live = true;
+      else if (action === "monitor" || action === "pick-live") live = "monitor";
+      else if (action === "live") live = "camera";
       else if (action !== "camera") return say("Select a camera or a recording.", false);
     } else if (req.type === "IntentRequest") {
       switch (intent) {
+        case "LiveMonitorIntent": break;
         case "CameraEventsIntent":
         case "LiveCameraIntent": {
           const slot = req.intent.slots?.camera;
           if (live && !slot?.value) break;
           const name = slot?.resolutions?.resolutionsPerAuthority?.[0]?.values?.[0]?.value?.name || slot?.value;
           selected = cameras.findIndex(c => c.name.toLowerCase() === String(name).toLowerCase());
-          if (selected < 0) return visual(cameraPicker(cameras, 0, live), { camera: 0 });
+          if (selected < 0) return visual(cameraPicker(cameras, 0, displayName), { camera: 0 });
           break;
         }
         case "LatestEventIntent": position = 1; break;
@@ -74,29 +75,32 @@ function buildHandler(connect = withHomeAssistant) {
         case "ListEventsIntent": break;
         default: return say("Say choose a camera, or select a recording on the screen.", false);
       }
-    } else if (req.type !== "LaunchRequest") {
+    } else if (req.type === "LaunchRequest") {
+      return visual(cameraPicker(cameras, selected, displayName), { camera: selected });
+    } else {
       return { version: "1.0", response: {} };
     }
 
     const camera = cameras[selected];
-    if (live && !system.device.supportedInterfaces.VideoApp) {
-      return say("This display can't open the native live player. Say show events to see recordings.", false);
+    if (live === "camera" && camera.recordingsOnly) {
+      return say(camera.name + " supports recordings only. Say show events.", false);
     }
     const wantsVideo = position !== undefined || playId !== undefined;
     try {
       return await connect(system.user.accessToken, async call => {
         if (live) {
-          const url = await liveUrl(call, camera);
-          return visual({ type: "VideoApp.Launch", videoItem: {
-            source: url, metadata: { title: camera.name, subtitle: "Camera Review · Live" }
-          } }, { camera: selected });
+          if (!liveScript || !/^script\.[a-z0-9_]+$/.test(liveScript)) throw new Error("Missing display script");
+          await call("call_service", { domain: "script", service: "turn_on",
+            target: { entity_id: liveScript },
+            service_data: { variables: { view: live === "monitor" ? "monitor" : camera.entity } } });
+          return { version: "1.0", response: { shouldEndSession: true } };
         }
         let events = attrs.camera === selected ? attrs.events : undefined;
         if (!wantsVideo || intent === "LatestEventIntent" || !Array.isArray(events)) {
           events = await recentEvents(call, camera, !wantsVideo);
         }
         const state = { camera: selected, events: events.map(({ id, title }) => ({ id, title })) };
-        if (!wantsVideo) return visual(eventList(cameras, selected, events), state);
+        if (!wantsVideo) return visual(eventList(cameras, selected, events, displayName), state);
 
         // Select the exact event shown, even if a newer detection arrived after render.
         const event = position === undefined ? events.find(e => e.id === playId) : events[position - 1];
