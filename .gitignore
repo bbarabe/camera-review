@@ -1,6 +1,7 @@
 node_modules/
 *.zip
 lambda/config.json
+model/en-US.private.json
 HOUSEHOLD.md
 __pycache__/
 .pytest_cache/

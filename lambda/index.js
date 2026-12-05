@@ -1,6 +1,6 @@
 const { cameras } = require("./settings");
 const { withHomeAssistant, recentEvents, playbackUrl, liveUrl, belongsToRecorder } = require("./protect");
-const { apl, control, eventList, player } = require("./views");
+const { apl, control, cameraPicker, eventList, player } = require("./views");
 
 function say(message, end = true) {
   return { version: "1.0", response: { shouldEndSession: end, outputSpeech: { type: "PlainText", text: message } } };
@@ -34,10 +34,17 @@ function buildHandler(connect = withHomeAssistant) {
     let playId;
     let position;
     let live = intent === "LiveCameraIntent";
+    if (intent === "ChooseCameraIntent") {
+      const token = envelope.context?.[apl]?.token || "";
+      return visual(cameraPicker(cameras, selected, token.startsWith("live-") || token === "cameras-live"), attrs);
+    }
     if (req.type === apl + ".UserEvent") {
       const [action, index, id] = req.arguments || [];
       if (!validCamera(index)) return say("Open Camera Review again to refresh your cameras.");
       selected = index;
+      if (action === "pick-live" || action === "pick-events") {
+        return visual(cameraPicker(cameras, selected, action === "pick-live"), { camera: selected });
+      }
       if (action === "play") playId = id;
       else if (action === "live") live = true;
       else if (action !== "camera") return say("Select a camera or a recording.", false);
@@ -49,7 +56,7 @@ function buildHandler(connect = withHomeAssistant) {
           if (live && !slot?.value) break;
           const name = slot?.resolutions?.resolutionsPerAuthority?.[0]?.values?.[0]?.value?.name || slot?.value;
           selected = cameras.findIndex(c => c.name.toLowerCase() === String(name).toLowerCase());
-          if (selected < 0) return say("Choose Gate, Driveway, Parking, or Street.", false);
+          if (selected < 0) return visual(cameraPicker(cameras, 0, live), { camera: 0 });
           break;
         }
         case "LatestEventIntent": position = 1; break;
@@ -65,7 +72,7 @@ function buildHandler(connect = withHomeAssistant) {
             commands: [control(intent === "AMAZON.PauseIntent" ? "pause" : "play")] }, attrs);
         }
         case "ListEventsIntent": break;
-        default: return say("Say show Gate events, or select a camera on the screen.", false);
+        default: return say("Say choose a camera, or select a recording on the screen.", false);
       }
     } else if (req.type !== "LaunchRequest") {
       return { version: "1.0", response: {} };

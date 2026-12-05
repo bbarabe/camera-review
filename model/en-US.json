@@ -4,6 +4,10 @@
       "invocationName": "camera review",
       "intents": [
         {
+          "name": "ChooseCameraIntent",
+          "samples": ["choose a camera", "switch cameras", "show my cameras"]
+        },
+        {
           "name": "LiveCameraIntent",
           "slots": [{ "name": "camera", "type": "CAMERA_LOCATION" }],
           "samples": ["watch live", "show live video", "show {camera} live", "watch {camera} live", "show the live feed from {camera}"]

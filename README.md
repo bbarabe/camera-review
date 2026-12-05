@@ -4,6 +4,8 @@ Camera Review brings a UniFi Protect camera’s live feed and recent detections 
 
 ## How playback works
 
+With five or more cameras, tap **Cameras** to open a three-column picker. Select **Live** or **Events**, then tap a camera. You can also say “choose a camera.”
+
 - **Live** uses the selected Home Assistant camera entity’s HLS stream. Choose an H.264 substream with AAC audio if available. Home Assistant packages the live stream for delivery. This version does not re-encode an incompatible live camera.
 - **Events** lists up to six distinct, completed Protect object detections for the last day. Selecting one requests a signed MP4 endpoint from the Camera Review integration. On the first request Home Assistant exports the event from the recorder over the local network and uses FFmpeg to create a fast-start H.264/AAC MP4 at up to 1280 × 720. HTTP byte ranges support the Echo player. Conversion time depends on the recording length and the Home Assistant host.
 - **Storage and access** are local to Home Assistant. The integration checks the selected entity, the linked user’s read permission and the event camera before exporting. Simultaneous requests for the same event share a conversion. It runs one conversion at a time and keeps at most eight temporary jobs. Successful copies expire after ten minutes. The spike accepts events up to ten minutes long. The skill keeps tokens and media links out of its session attributes.
@@ -20,7 +22,7 @@ Use an existing UniFi Protect integration that can browse event recordings and a
 
 1. Create a private Alexa-hosted custom skill named **Camera Review** with a Node.js runtime and US English. Enable **Alexa Presentation Language** for landscape displays. Import `model/en-US.json` in the interaction model JSON editor, save and build. Adjust the camera slot names and synonyms if your camera labels differ.
 2. Copy `lambda/config.example.json` to `lambda/config.json`. Enter the HTTPS origin your Show can reach, the camera entity IDs and each camera’s Protect media browser ID. To find the IDs, browse the `media-source://unifiprotect` root with Home Assistant’s `media_source/browse_media` WebSocket command, open the recorder and read the camera entries. Keep the local configuration and generated ZIP private.
-3. Run `python scripts/package_skill.py`. In the Alexa developer console, open **Code → Import Code**, import `camera-review.zip` and choose **Deploy**. Alexa-hosted installs the pinned dependency.
+3. Run `python scripts/package_skill.py`. It generates `camera-review.zip` and `model/en-US.private.json` with the configured camera names and optional per-camera `synonyms`. In the Alexa developer console, import the private model in the JSON editor and choose **Save** and **Build Skill**. Under **Code → Import Code**, import the ZIP and choose **Deploy**. Alexa-hosted installs the pinned dependency.
 4. Configure OAuth **Authorization Code Grant** against the same Home Assistant origin, using `/auth/authorize` and `/auth/token`, credentials in the request body and the scope `intent`. Use the Alexa regional client ID appropriate for your account. For US accounts it is `https://pitangui.amazon.com/` including the trailing slash. The linked token carries that HA user’s permissions. [Home Assistant account linking](https://www.home-assistant.io/integrations/alexa.intent/#account-linking)
 5. Enable **Development** testing. Enable the development skill in the Alexa mobile app with the account used on the Echo Show and link Home Assistant. Say **“Alexa, open Camera Review.”**
 

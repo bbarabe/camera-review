@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { buildHandler } = require("../lambda/index");
 const { recentEvents, mediaUrl, playbackUrl } = require("../lambda/protect");
 const { origin, cameras } = require("../lambda/settings");
-const { apl } = require("../lambda/views");
+const { apl, cameraPicker } = require("../lambda/views");
 
 const prefix = cameras[0].source.split(":browse:")[0] + ":event:";
 const id = prefix + "example-clip";
@@ -118,11 +118,24 @@ test("live view uses an HLS stream for the selected camera, then Events returns 
   assert.equal(view.token, "live-2");
   assert.equal(view.datasources.review.properties.clip, origin + "/api/hls/sample/master_playlist.m3u8");
   assert.equal(calls[0][1], "media-source://camera/" + cameras[2].entity);
-  assert.equal(view.document.mainTemplate.item.items.at(-1).items.length, cameras.length + 1);
+  assert.equal(view.document.mainTemplate.item.items.at(-1).items.length, cameras.length > 4 ? 2 : cameras.length + 1);
   const list = await live(request(apl + ".UserEvent", { arguments: ["camera", 2] }, result.sessionAttributes));
   assert.equal(list.response.directives[0].token, "events-2");
   const voice = await live(request("IntentRequest", { intent: { name: "LiveCameraIntent", slots: { camera: { value: cameras[3].name } } } }));
   assert.equal(voice.response.directives[0].token, "live-3");
+});
+
+test("nine cameras fit in three rows and each tile opens the selected camera and mode", async () => {
+  const nine = Array.from({ length: 9 }, (_, i) => ({ name: "Camera " + (i + 1) }));
+  for (const live of [false, true]) {
+    const body = cameraPicker(nine, 5, live).document.mainTemplate.item;
+    const rows = body.items.at(-1).item.items;
+    assert.deepEqual(rows.map(row => row.items.length), [3, 3, 3]);
+    assert.deepEqual(rows.flatMap(row => row.items.map(tile => tile.onPress.arguments)),
+      nine.map((_, i) => [live ? "live" : "camera", i]));
+    const picker = await handler(request(apl + ".UserEvent", { arguments: [live ? "pick-live" : "pick-events", 2] }));
+    assert.equal(picker.response.directives[0].token, live ? "cameras-live" : "cameras-events");
+  }
 });
 
 test("an installed converter resolves the selected event without probing or copying it from Lambda", async () => {

@@ -6,9 +6,9 @@ const text = (value, size, extra = {}) => ({
 const send = (...args) => ({ type: "SendEvent", arguments: args });
 const control = command => ({ type: "ControlMedia", componentId: "recording", command });
 
-function button(label, action, selected = false) {
+function button(label, action, selected = false, height = "10vh") {
   return {
-    type: "TouchWrapper", width: 0, grow: 1, height: "10vh", spacing: 6,
+    type: "TouchWrapper", width: 0, grow: 1, height, spacing: 6,
     onPress: action, accessibilityLabel: label,
     item: {
       type: "Frame", backgroundColor: selected ? "#245873" : "#23303b",
@@ -28,6 +28,32 @@ function render(token, body, data = {}) {
     },
     datasources: { review: { type: "object", properties: data } }
   };
+}
+
+function cameraPicker(cameras, selected, live) {
+  const rows = [];
+  for (let start = 0; start < cameras.length; start += 3) {
+    rows.push({ type: "Container", direction: "row", width: "100%", spacing: 8,
+      items: cameras.slice(start, start + 3).map((c, i) =>
+        button(c.name, send(live ? "live" : "camera", start + i), start + i === selected, "17vh")) });
+  }
+  return render("cameras-" + (live ? "live" : "events"), {
+    type: "Container", padding: "3vh", items: [
+      text("Choose a camera", "6vh"),
+      { type: "Container", direction: "row", width: "100%", paddingBottom: 12, items: [
+        button("Live", send("pick-live", selected), live),
+        button("Events", send("pick-events", selected), !live) ] },
+      { type: "ScrollView", width: "100%", height: 0, grow: 1,
+        item: { type: "Container", width: "100%", items: rows } }
+    ]
+  });
+}
+
+function cameraButtons(cameras, selected, live) {
+  if (cameras.length > 4) {
+    return [button("Cameras", send(live ? "pick-live" : "pick-events", selected))];
+  }
+  return cameras.map((c, i) => button(c.name, send(live ? "live" : "camera", i), i === selected));
 }
 
 function eventList(cameras, selected, events) {
@@ -61,7 +87,7 @@ function eventList(cameras, selected, events) {
         text(camera.name + " events", "6vh", { width: "70%", maxLines: 1 }),
         button("Watch live", send("live", selected)) ] },
       { type: "Container", direction: "row", width: "100%", paddingTop: 8, paddingBottom: 8,
-        items: cameras.map((c, i) => button(c.name, send("camera", i), i === selected)) },
+        items: cameraButtons(cameras, selected, false) },
       rows.length ? { type: "Sequence", width: "100%", height: 0, grow: 1, data: "${payload.review.properties.events}", items: [eventRow] }
         : text("No completed detections in the last 24 hours.", "4.5vh")
     ]
@@ -84,7 +110,7 @@ function player(camera, selected, title, url, liveCameras) {
         : "${environment.disallowVideo ? 'Video is unavailable on this display.' : 'Loading recording…'}", "3.7vh",
         { id: "status", height: "7vh", width: "100%", maxLines: 1 }),
       { type: "Container", direction: "row", width: "100%", items: live
-        ? [...liveCameras.map((c, i) => button(c.name, send("live", i), i === selected)),
+        ? [...cameraButtons(liveCameras, selected, true),
           button("Events", send("camera", selected))]
         : [button("Events", send("camera", selected)), button("Live", send("live", selected)),
           button("Pause", control("pause")), button("Play", control("play"))] }
@@ -92,4 +118,4 @@ function player(camera, selected, title, url, liveCameras) {
   }, { title: camera.name + "  ·  " + title, clip: url });
 }
 
-module.exports = { apl, control, eventList, player };
+module.exports = { apl, control, cameraPicker, eventList, player };
