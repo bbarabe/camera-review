@@ -141,4 +141,15 @@ function liveMonitor(selected, url) {
   }, { stream: url });
 }
 
-module.exports = { apl, control, cameraPicker, eventList, player, liveMonitor };
+function widgetConnection(result) {
+  const paired = result?.connected === true;
+  return render("widget-connection", { type: "Container", padding: "7vw", justifyContent: "center", items: [
+    text("Recent Protect events", "7vh"),
+    text(paired ? "This display is connected." : "Enter this code in Home Assistant under Camera Review settings.", "4.5vh"),
+    ...(paired ? [] : [text(result.code, "12vh")]),
+    text(paired ? "The widget will update within a minute." : "The code expires in 15 minutes.", "3.5vh"),
+    button("Cameras", send("pick-events", 0))
+  ] });
+}
+
+module.exports = { apl, control, cameraPicker, eventList, player, liveMonitor, widgetConnection };

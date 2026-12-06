@@ -1,6 +1,7 @@
 const { cameras, liveScript, displayName } = require("./settings");
-const { withHomeAssistant, recentEvents, playbackUrl, belongsToRecorder, liveMonitorUrl } = require("./protect");
-const { apl, control, cameraPicker, eventList, player, liveMonitor } = require("./views");
+const { createHash } = require("node:crypto");
+const { withHomeAssistant, recentEvents, playbackUrl, belongsToRecorder, liveMonitorUrl, widgetClip } = require("./protect");
+const { apl, control, cameraPicker, eventList, player, liveMonitor, widgetConnection } = require("./views");
 
 function say(message, end = true) {
   return { version: "1.0", response: { shouldEndSession: end, outputSpeech: { type: "PlainText", text: message } } };
@@ -18,6 +19,7 @@ function buildHandler(connect = withHomeAssistant) {
     const system = envelope.context?.System;
     const attrs = envelope.session?.attributes || {};
     const intent = req.intent?.name;
+    if (req.type.startsWith("Alexa.DataStore.")) return { version: "1.0", response: {} };
     if (req.type === "SessionEndedRequest" || ["AMAZON.CancelIntent", "AMAZON.StopIntent"].includes(intent)) {
       return { version: "1.0", response: { shouldEndSession: true } };
     }
@@ -39,6 +41,26 @@ function buildHandler(connect = withHomeAssistant) {
     }
     if (req.type === apl + ".UserEvent") {
       const [action, index, id] = req.arguments || [];
+      if (action === "widget-connect" || action === "widget-play") {
+        try {
+          return await connect(system.user.accessToken, async call => {
+            if (action === "widget-connect") {
+              const reply = await call("call_service", { domain: "camera_review", service: "connect_widget",
+                return_response: true, service_data: { device_id: system.device.deviceId, endpoint: system.apiEndpoint } });
+              const result = reply.response;
+              if (!result?.connected && !/^[0-9A-F]{6}$/.test(result?.code || "")) throw new Error("Pairing unavailable");
+              return visual(widgetConnection(result), {});
+            }
+            const n = cameras.findIndex(c => createHash("sha256").update(c.entity).digest("hex").slice(0, 16) === index);
+            if (n < 0) throw new Error("Camera no longer selected");
+            const url = await widgetClip(call, cameras[n], id);
+            return visual(player(cameras[n], n, "Recording", url), { camera: n });
+          });
+        } catch {
+          return say(action === "widget-connect" ? "Home Assistant could not connect this widget. Check Camera Review and try again."
+            : "This recording is unavailable. Open the camera picker to see newer events.");
+        }
+      }
       if (!validCamera(index)) return say("Reopen the camera picker to refresh your cameras.");
       selected = index;
       if (action === "pick-events") {

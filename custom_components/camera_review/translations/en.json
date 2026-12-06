@@ -1,5 +1,13 @@
 {
   "title": "Camera Review",
+  "options": {
+    "step": {"init": {
+      "title": "Recent Protect Events widget",
+      "description": "Enter the Alexa skill's client credentials from Permissions. Leave the secret empty to keep the saved value. To pair a display, tap Connect on its widget and enter the code within 15 minutes.",
+      "data": {"enabled": "Send widget updates", "client_id": "Alexa skill client ID", "client_secret": "Alexa skill client secret", "pairing_code": "Code shown on the Echo Show"}
+    }},
+    "error": {"invalid_pairing": "Tap Connect on the widget and enter the new code.", "missing_credentials": "Enter both skill credentials to enable updates.", "invalid_credentials": "Amazon did not confirm these credentials for Alexa Data Store."}
+  },
   "config": {
     "step": {
       "user": {

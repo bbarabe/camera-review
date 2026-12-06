@@ -125,6 +125,19 @@ async function playbackUrl(call, camera, eventId, probe = acceptsRanges) {
   return original;
 }
 
+// A widget row can outlive its position in the per-camera events list.
+// The integration checks the linked user and the recording's actual camera.
+async function widgetClip(call, camera, id) {
+  if (typeof id !== "string" || !/^[A-Za-z0-9-]{1,80}$/.test(id)) throw new Error("Invalid event");
+  const media = await call("media_source/resolve_media", {
+    media_content_id: "media-source://camera_review/" + camera.entity + "/" + id, expires: 600
+  });
+  const url = new URL(media.url, config.origin);
+  if (url.pathname !== "/api/camera_review/" + camera.entity + "/" + id + ".mp4" ||
+      !url.searchParams.get("authSig") || media.mime_type !== "video/mp4") throw new Error("Unexpected widget recording");
+  return config.origin + url.pathname + url.search;
+}
+
 async function recentEvents(call, camera, withImages = true) {
   const folder = await call("media_source/browse_media", {
     media_content_id: camera.source + (camera.eventType === "motion" ? ":motion:recent:1" : ":smart:recent:1")
@@ -160,4 +173,4 @@ async function liveMonitorUrl(call) {
   return config.origin + url.pathname + url.search;
 }
 
-module.exports = { withHomeAssistant, recentEvents, mediaUrl, playbackUrl, belongsToRecorder, liveMonitorUrl };
+module.exports = { withHomeAssistant, recentEvents, mediaUrl, playbackUrl, belongsToRecorder, liveMonitorUrl, widgetClip };

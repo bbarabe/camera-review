@@ -83,6 +83,12 @@ sequence:
 
 Select live sources and any additional recordings-only cameras using **Reconfigure** on the integration. For a recordings-only camera set `"recordingsOnly": true` in the private skill configuration. For a camera with motion recordings instead of object detections, also set `"eventType": "motion"`.
 
+## Recent Protect Events widget
+
+Enable **Data Store Packages** and **Data Store** in the development skill's interfaces. Build the model. Under **Multimodal Responses → Widget → Create Widget**, upload `widget/recent-events.json`, save the package, and install it on the target Echo Show. Tap **Connect this widget**. In Home Assistant, open **Camera Review → Configure**, enter the skill client ID and secret from the Alexa console's **Permissions** page, and enter the six-character code from the display.
+
+Home Assistant checks once a minute for the five newest completed motion, detection, and doorbell recordings from the past seven days across the linked user's selected cameras. The widget shows the camera, detection type, and local time. Tapping a row requests a fresh signed recording from Home Assistant. Device pairing and Amazon credentials are stored locally in Home Assistant. Disable updates in Camera Review's options to stop sending event metadata.
+
 ## Development
 
 From a clean checkout, run `npm ci --prefix lambda` and `node --test test/spike.test.js` with a current Node.js version. Tests use synthetic media and example configuration. The deployable ZIP requires an explicit local configuration. The repo contains no credentials, household configuration or camera recordings.

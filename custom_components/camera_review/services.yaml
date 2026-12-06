@@ -1,0 +1,14 @@
+connect_widget:
+  name: Connect recent events widget
+  description: Request a pairing code for the Echo Show that opened the widget.
+  fields:
+    device_id:
+      name: Alexa device ID
+      required: true
+      selector:
+        text:
+    endpoint:
+      name: Alexa regional API endpoint
+      required: true
+      selector:
+        text:

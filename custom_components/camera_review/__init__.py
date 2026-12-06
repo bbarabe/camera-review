@@ -18,6 +18,7 @@ from uiprotect.exceptions import NvrError
 
 from .clips import encode
 from .live import mp4_response
+from .widget import RecentWidget, register_widget
 
 DOMAIN = "camera_review"
 EVENT_ID = re.compile(r"[A-Za-z0-9-]{1,80}")
@@ -41,6 +42,7 @@ def live_cameras(hass, entry):
 
 
 async def async_setup(hass, config):
+    register_widget(hass)
     hass.http.register_view(ClipView(hass))
     hass.http.register_view(LiveView(hass))
     hass.http.register_view(ContinuousView(hass))
@@ -50,6 +52,8 @@ async def async_setup(hass, config):
 async def async_setup_entry(hass, entry):
     cache = ClipCache(hass, [*entry.data["cameras"], *entry.data.get("recordings_only", [])])
     hass.data[DOMAIN] = cache
+    cache.widget = RecentWidget(hass, entry, cache.entities)
+    cache.widget.start()
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, cache.close))
     await hass.config_entries.async_forward_entry_setups(entry, ["camera", "button"])
     return True

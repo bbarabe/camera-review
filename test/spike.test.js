@@ -28,6 +28,38 @@ function request(type, params = {}, attrs = {}) {
     context: { System: { user: { accessToken: "fixture-token" }, device: { supportedInterfaces: { [apl]: {}, VideoApp: {} } } } } };
 }
 
+test("an old widget row plays its exact event and stays scoped to its camera", async () => {
+  const camera = cameras[0];
+  const key = require("node:crypto").createHash("sha256").update(camera.entity).digest("hex").slice(0, 16);
+  let calls = 0;
+  const run = buildHandler(async (_, work) => work(async (type, args) => {
+    calls++;
+    assert.equal(type, "media_source/resolve_media");
+    assert.equal(args.media_content_id, "media-source://camera_review/" + camera.entity + "/older-event");
+    return { url: "/api/camera_review/" + camera.entity + "/older-event.mp4?authSig=fixture", mime_type: "video/mp4" };
+  }));
+  const tap = (cameraKey, id) => request(apl + ".UserEvent", { arguments: ["widget-play", cameraKey, id] });
+  const result = await run(tap(key, "older-event"));
+  assert.equal(result.response.directives[0].token, "player-0");
+  assert.match(result.response.directives[0].datasources.review.properties.clip, /older-event\.mp4/);
+  assert.match((await run(tap(key, "../bad"))).response.outputSpeech.text, /unavailable/);
+  assert.match((await run(tap("wrong", "older-event"))).response.outputSpeech.text, /unavailable/);
+  assert.equal(calls, 1);
+});
+
+test("a widget connection returns the code on the requesting display", async () => {
+  const run = buildHandler(async (_, work) => work(async (type, args) => {
+    assert.equal(type, "call_service");
+    assert.equal(args.service, "connect_widget");
+    assert.equal(args.service_data.device_id, "amzn1.ask.device.fixture");
+    return { response: { code: "D1E68B", connected: false } };
+  }));
+  const envelope = request(apl + ".UserEvent", { arguments: ["widget-connect"] });
+  envelope.context.System.device.deviceId = "amzn1.ask.device.fixture";
+  envelope.context.System.apiEndpoint = "https://api.amazonalexa.com";
+  assert.match(JSON.stringify((await run(envelope)).response.directives[0]), /D1E68B/);
+});
+
 test("native camera list, duplicate detection, touch selection and pause", async () => {
   const list = await handler(request("IntentRequest", { intent: { name: "ListEventsIntent" } }));
   const menu = list.response.directives[0];
