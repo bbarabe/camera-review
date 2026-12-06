@@ -60,6 +60,31 @@ test("a widget connection returns the code on the requesting display", async () 
   assert.match(JSON.stringify((await run(envelope)).response.directives[0]), /D1E68B/);
 });
 
+test("the Connect button displays its pairing result inside the installed widget", async () => {
+  const doc = require("../widget/recent-events.json").document;
+  const button = doc.mainTemplate.item.items.find(item => item.accessibilityLabel === "Connect this widget");
+  const [feedback, send] = button.onPress;
+  assert.equal(button.item.item.id, feedback.componentId);
+  assert.equal(send.flags.interactionMode, "INLINE");
+  const tap = request(apl + ".UserEvent", { arguments: send.arguments, presentationUri: "widget://fixture" });
+  delete tap.context.System.device.supportedInterfaces[apl];
+  const run = buildHandler(async () => ({ response: { code: "1A2B3C" } }));
+  const response = (await run(tap)).response;
+  assert.equal(response.shouldEndSession, true);
+  assert.equal(response.outputSpeech, undefined);
+  const [directive] = response.directives;
+  assert.equal(directive.type, apl + ".ExecuteCommands");
+  assert.equal(directive.presentationUri, tap.request.presentationUri);
+  assert.equal(directive.commands[0].componentId, feedback.componentId);
+  assert.match(directive.commands[0].value, /1A2B3C/);
+  delete tap.context.System.user.accessToken;
+  assert.match((await run(tap)).response.directives[0].commands[0].value, /Link Camera Review/);
+  tap.session.user = { accessToken: "fixture-token" };
+  const down = buildHandler(async () => { throw new Error("offline"); });
+  assert.match((await down(tap)).response.directives[0].commands[0].value, /retry/);
+  assert.match(JSON.stringify(cameraPicker(cameras, 0)), /"widget-connect"/);
+});
+
 test("native camera list, duplicate detection, touch selection and pause", async () => {
   const list = await handler(request("IntentRequest", { intent: { name: "ListEventsIntent" } }));
   const menu = list.response.directives[0];

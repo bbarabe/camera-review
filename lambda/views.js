@@ -43,7 +43,8 @@ function cameraPicker(cameras, selected) {
   return render("cameras-events", {
     type: "Container", padding: "3vh", items: [
       { type: "Container", direction: "row", width: "100%", paddingBottom: 12, items: [
-        text("Protect", "7vh", { width: "67%" }), button("Live", send("monitor", selected)) ] },
+        text("Protect", "7vh", { width: "45%" }), button("Pair widget", send("widget-connect")),
+        button("Live", send("monitor", selected)) ] },
       text("Choose a camera for events",
         "3.6vh", { color: "#b8c9d3" }),
       { type: "ScrollView", width: "100%", height: 0, grow: 1,
@@ -148,7 +149,7 @@ function widgetConnection(result) {
     text(paired ? "This display is connected." : "Enter this code in Home Assistant under Camera Review settings.", "4.5vh"),
     ...(paired ? [] : [text(result.code, "12vh")]),
     text(paired ? "The widget will update within a minute." : "The code expires in 15 minutes.", "3.5vh"),
-    button("Cameras", send("pick-events", 0))
+    { type: "Container", direction: "row", width: "100%", items: [button("Cameras", send("pick-events", 0))] }
   ] });
 }
 

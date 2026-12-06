@@ -19,12 +19,44 @@ function buildHandler(connect = withHomeAssistant) {
     const system = envelope.context?.System;
     const attrs = envelope.session?.attributes || {};
     const intent = req.intent?.name;
+    const token = system?.user?.accessToken || envelope.session?.user?.accessToken;
+    const action = req.type === apl + ".UserEvent" ? req.arguments?.[0] : null;
+    if (action === "widget-connect" || action === "widget-connect-inline") {
+      let result;
+      let message;
+      let status = "link_required";
+      if (!token) {
+        message = "Link Camera Review to Home Assistant in the Alexa app, then tap again.";
+      } else {
+        try {
+          const reply = await connect(token, call => call("call_service", { domain: "camera_review", service: "connect_widget",
+            return_response: true, service_data: { device_id: system.device.deviceId, endpoint: system.apiEndpoint } }));
+          result = reply.response;
+          if (!result?.connected && !/^[0-9A-F]{6}$/.test(result?.code || "")) throw new Error("Pairing unavailable");
+          status = result.connected ? "already_connected" : "code_ready";
+          message = result.connected ? "Connected. Waiting for events…" : "Home Assistant pairing code: " + result.code;
+        } catch {
+          result = undefined;
+          status = "service_failed";
+          message = "Home Assistant could not issue a code. Tap to retry.";
+        }
+      }
+      const inline = action === "widget-connect-inline" && typeof req.presentationUri === "string";
+      console.info("Widget pairing", inline ? "inline" : "screen", status);
+      if (inline) {
+        return { version: "1.0", response: { shouldEndSession: true, directives: [{
+          type: apl + ".ExecuteCommands", presentationUri: req.presentationUri,
+          commands: [{ type: "SetValue", componentId: "pairingStatus", property: "text", value: message }]
+        }] } };
+      }
+      return result ? visual(widgetConnection(result), {}) : say(message);
+    }
     if (req.type.startsWith("Alexa.DataStore.")) return { version: "1.0", response: {} };
     if (req.type === "SessionEndedRequest" || ["AMAZON.CancelIntent", "AMAZON.StopIntent"].includes(intent)) {
       return { version: "1.0", response: { shouldEndSession: true } };
     }
     if (!system?.device?.supportedInterfaces?.[apl]) return say("Open the camera picker on your Echo Show.");
-    if (!system.user?.accessToken) {
+    if (!token) {
       const result = say("Link Camera Review to Home Assistant in the Alexa app, then open it again.");
       result.response.card = { type: "LinkAccount" };
       return result;
@@ -41,24 +73,16 @@ function buildHandler(connect = withHomeAssistant) {
     }
     if (req.type === apl + ".UserEvent") {
       const [action, index, id] = req.arguments || [];
-      if (action === "widget-connect" || action === "widget-play") {
+      if (action === "widget-play") {
         try {
-          return await connect(system.user.accessToken, async call => {
-            if (action === "widget-connect") {
-              const reply = await call("call_service", { domain: "camera_review", service: "connect_widget",
-                return_response: true, service_data: { device_id: system.device.deviceId, endpoint: system.apiEndpoint } });
-              const result = reply.response;
-              if (!result?.connected && !/^[0-9A-F]{6}$/.test(result?.code || "")) throw new Error("Pairing unavailable");
-              return visual(widgetConnection(result), {});
-            }
+          return await connect(token, async call => {
             const n = cameras.findIndex(c => createHash("sha256").update(c.entity).digest("hex").slice(0, 16) === index);
             if (n < 0) throw new Error("Camera no longer selected");
             const url = await widgetClip(call, cameras[n], id);
             return visual(player(cameras[n], n, "Recording", url), { camera: n });
           });
         } catch {
-          return say(action === "widget-connect" ? "Home Assistant could not connect this widget. Check Camera Review and try again."
-            : "This recording is unavailable. Open the camera picker to see newer events.");
+          return say("This recording is unavailable. Open the camera picker to see newer events.");
         }
       }
       if (!validCamera(index)) return say("Reopen the camera picker to refresh your cameras.");
@@ -117,7 +141,7 @@ function buildHandler(connect = withHomeAssistant) {
     }
     const wantsVideo = position !== undefined || playId !== undefined;
     try {
-      return await connect(system.user.accessToken, async call => {
+      return await connect(token, async call => {
         if (live === "monitor") {
           const url = await liveMonitorUrl(call);
           return visual(liveMonitor(selected, url), { camera: selected });
