@@ -62,7 +62,7 @@ test("a widget connection returns the code on the requesting display", async () 
 
 test("the Connect button displays its pairing result inside the installed widget", async () => {
   const doc = require("../widget/recent-events.json").document;
-  const button = doc.mainTemplate.item.items.find(item => item.accessibilityLabel === "Connect this widget");
+  const button = doc.mainTemplate.item.items.find(item => item.accessibilityLabel === "Check connection");
   const [feedback, send] = button.onPress;
   assert.equal(button.item.item.id, feedback.componentId);
   assert.equal(send.flags.interactionMode, "INLINE");

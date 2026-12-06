@@ -51,7 +51,16 @@ function buildHandler(connect = withHomeAssistant) {
       }
       return result ? visual(widgetConnection(result), {}) : say(message);
     }
-    if (req.type.startsWith("Alexa.DataStore.")) return { version: "1.0", response: {} };
+    if (req.type.startsWith("Alexa.DataStore.") || req.type === "System.ExceptionEncountered") {
+      // These notifications can carry device IDs, event metadata, or signed media URLs.
+      // Log only the event category, package version, and error classification.
+      const version = req.payload?.packageVersion;
+      const error = req.error?.type || req.payload?.error?.type;
+      console.info("Widget notification", req.type,
+        /^\d+\.\d+\.\d+$/.test(version) ? version : "-",
+        /^[A-Z_]{1,64}$/.test(error) ? error : "-");
+      return { version: "1.0", response: {} };
+    }
     if (req.type === "SessionEndedRequest" || ["AMAZON.CancelIntent", "AMAZON.StopIntent"].includes(intent)) {
       return { version: "1.0", response: { shouldEndSession: true } };
     }

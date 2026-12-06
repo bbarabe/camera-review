@@ -13,13 +13,13 @@
         "items": [
           {"type": "Text", "text": "Recent Protect events", "color": "#FFFFFF", "fontSize": "${Math.min(24, viewport.height * 0.08)}", "fontWeight": "bold", "maxLines": 1},
           {"type": "TouchWrapper", "display": "${recent.ready ? 'none' : 'normal'}", "grow": 1, "width": "100%",
-            "accessibilityLabel": "Connect this widget",
+            "accessibilityLabel": "Check connection",
             "onPress": [
               {"type": "SetValue", "componentId": "pairingStatus", "property": "text", "value": "Connecting…"},
               {"type": "SendEvent", "flags": {"interactionMode": "INLINE"}, "arguments": ["widget-connect-inline"]}
             ],
             "item": {"type": "Frame", "width": "100%", "height": "100%", "backgroundColor": "#23303b", "borderRadius": 8,
-              "item": {"type": "Text", "id": "pairingStatus", "width": "100%", "height": "100%", "padding": "3vw", "text": "Connect this widget", "color": "#83E4CE", "fontSize": "${Math.min(21, viewport.height * 0.07)}", "textAlign": "center", "textAlignVertical": "center"}}},
+              "item": {"type": "Text", "id": "pairingStatus", "width": "100%", "height": "100%", "padding": "3vw", "text": "Check connection", "color": "#83E4CE", "fontSize": "${Math.min(21, viewport.height * 0.07)}", "textAlign": "center", "textAlignVertical": "center"}}},
           {"type": "Text", "display": "${recent.ready && !recent.rows.length ? 'normal' : 'none'}", "text": "No completed events in the past seven days.", "color": "#CFD6DC", "fontSize": "${Math.min(19, viewport.height * 0.06)}"},
           {"type": "Container", "display": "${recent.ready && recent.rows.length ? 'normal' : 'none'}", "width": "100%", "height": 0, "grow": 1, "data": [0, 1, 2, 3, 4],
             "item": {"type": "TouchWrapper", "display": "${recent.rows[data].id ? 'normal' : 'none'}", "width": "100%", "height": "17vh",
