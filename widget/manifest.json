@@ -1,7 +1,7 @@
 {
   "manifest": {
-    "id": "RecentProtectEvents",
-    "version": "1.0.2",
+    "id": "ProtectRecordings",
+    "version": "1.1.0",
     "installStateChanges": "INFORM",
     "presentationDefinitions": [{"url": "presentations/default.tpl"}],
     "appliesTo": "${viewport.mode == 'HUB' && location == 'FAVORITE'}"
@@ -14,7 +14,7 @@
       "en-US": [{
         "targetViewport": "WIDGET_M",
         "metadata": {
-          "name": "Recent Protect Events",
+          "name": "Protect Recordings",
           "description": "See the five latest camera events and tap a recording to play it.",
           "keywords": ["Protect", "camera", "events"],
           "iconUri": "https://d3ozx4qyxcxwzd.cloudfront.net/default_icon.png",

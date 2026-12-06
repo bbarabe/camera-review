@@ -13,6 +13,12 @@ function validCamera(index) {
   return Number.isInteger(index) && index >= 0 && index < cameras.length;
 }
 
+async function widgetSelection(call, deviceId, selection = {}) {
+  const result = await call("call_service", { domain: "camera_review", service: "widget_playback",
+    return_response: true, service_data: { device_id: deviceId, ...selection } });
+  return result?.response || {};
+}
+
 function buildHandler(connect = withHomeAssistant) {
   return async function handler(envelope) {
     const req = envelope.request;
@@ -58,11 +64,40 @@ function buildHandler(connect = withHomeAssistant) {
       const error = req.error?.type || req.payload?.error?.type;
       console.info("Widget notification", req.type,
         /^\d+\.\d+\.\d+$/.test(version) ? version : "-",
-        /^[A-Z_]{1,64}$/.test(error) ? error : "-");
+        /^[A-Z_]{1,64}$/.test(error) ? error : "-",
+        (req.error?.message || "").match(/\b(?:INLINE|STANDARD|shouldEndSession|sessionAttributes|outputSpeech|presentationUri|RenderDocument|ExecuteCommands|VideoApp|Launch|not supported|not allowed|invalid directive|out.of.session)\b/gi)?.join(" ") || "-");
       return { version: "1.0", response: {} };
     }
     if (req.type === "SessionEndedRequest" || ["AMAZON.CancelIntent", "AMAZON.StopIntent"].includes(intent)) {
       return { version: "1.0", response: { shouldEndSession: true } };
+    }
+    if (action === "widget-play") {
+      const [, key, id] = req.arguments;
+      const n = cameras.findIndex(c => createHash("sha256").update(c.entity).digest("hex").slice(0, 16) === key);
+      const supportsVideo = Boolean(system?.device?.supportedInterfaces?.VideoApp);
+      console.info("Widget playback", n >= 0 ? "known_camera" : "unknown_camera", token ? "linked" : "unlinked",
+        req.presentationUri ? "widget_uri" : "no_uri", envelope.session ? "session" : "no_session");
+      if (!token || n < 0) return say("This recording is unavailable. Open the camera picker to see newer events.");
+      try {
+        if (typeof id !== "string" || !/^[A-Za-z0-9-]{1,80}$/.test(id)) throw new Error("Invalid event");
+        const deviceId = system?.device?.deviceId;
+        if (req.presentationUri && deviceId) {
+          const selection = await connect(token, call => widgetSelection(call, deviceId,
+            { camera_entity: cameras[n].entity, event_id: id })).catch(() => ({}));
+          if (selection.queued) {
+            console.info("Widget playback queued for picker");
+            return { version: "1.0", response: { shouldEndSession: true } };
+          }
+        }
+        const url = await connect(token, call => widgetClip(call, cameras[n], id));
+        const directive = supportsVideo ? { type: "VideoApp.Launch", videoItem: {source: url,
+          metadata: {title: cameras[n].name + " recording"} } } : player(cameras[n], n, "Recording", url);
+        console.info("Widget playback resolved", directive.type);
+        return { version: "1.0", response: { directives: [directive] } };
+      } catch {
+        console.info("Widget playback unavailable");
+        return say("This recording is unavailable. Open the camera picker to see newer events.");
+      }
     }
     if (!system?.device?.supportedInterfaces?.[apl]) return say("Open the camera picker on your Echo Show.");
     if (!token) {
@@ -82,18 +117,6 @@ function buildHandler(connect = withHomeAssistant) {
     }
     if (req.type === apl + ".UserEvent") {
       const [action, index, id] = req.arguments || [];
-      if (action === "widget-play") {
-        try {
-          return await connect(token, async call => {
-            const n = cameras.findIndex(c => createHash("sha256").update(c.entity).digest("hex").slice(0, 16) === index);
-            if (n < 0) throw new Error("Camera no longer selected");
-            const url = await widgetClip(call, cameras[n], id);
-            return visual(player(cameras[n], n, "Recording", url), { camera: n });
-          });
-        } catch {
-          return say("This recording is unavailable. Open the camera picker to see newer events.");
-        }
-      }
       if (!validCamera(index)) return say("Reopen the camera picker to refresh your cameras.");
       selected = index;
       if (action === "pick-events") {
@@ -139,6 +162,21 @@ function buildHandler(connect = withHomeAssistant) {
         default: return say("Say choose a camera, or select a recording on the screen.", false);
       }
     } else if (req.type === "LaunchRequest") {
+      if (system.device.deviceId) {
+        try {
+          const recording = await connect(token, async call => {
+            const pending = await widgetSelection(call, system.device.deviceId);
+            const index = cameras.findIndex(c => c.entity === pending.entity_id);
+            if (index < 0 || !pending.event_id) return null;
+            const url = await widgetClip(call, cameras[index], pending.event_id);
+            return visual(player(cameras[index], index, "Recording", url), { camera: index });
+          });
+          if (recording) {
+            console.info("Widget playback opened in picker");
+            return recording;
+          }
+        } catch { /* An ordinary launch still opens the camera picker. */ }
+      }
       return visual(cameraPicker(cameras, selected), { camera: selected });
     } else {
       return { version: "1.0", response: {} };

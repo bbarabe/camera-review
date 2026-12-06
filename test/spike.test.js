@@ -40,11 +40,42 @@ test("an old widget row plays its exact event and stays scoped to its camera", a
   }));
   const tap = (cameraKey, id) => request(apl + ".UserEvent", { arguments: ["widget-play", cameraKey, id] });
   const result = await run(tap(key, "older-event"));
-  assert.equal(result.response.directives[0].token, "player-0");
-  assert.match(result.response.directives[0].datasources.review.properties.clip, /older-event\.mp4/);
+  assert.equal(result.response.directives[0].type, "VideoApp.Launch");
+  assert.match(result.response.directives[0].videoItem.source, /older-event\.mp4/);
+  assert.equal(result.response.shouldEndSession, undefined);
+  assert.equal(result.sessionAttributes, undefined);
   assert.match((await run(tap(key, "../bad"))).response.outputSpeech.text, /unavailable/);
   assert.match((await run(tap("wrong", "older-event"))).response.outputSpeech.text, /unavailable/);
   assert.equal(calls, 1);
+});
+
+test("a widget tap hands the exact event to the next picker launch on that display", async () => {
+  const camera = cameras[0];
+  const key = require("node:crypto").createHash("sha256").update(camera.entity).digest("hex").slice(0, 16);
+  let pending;
+  const handler = buildHandler(async (_, work) => work(async (type, args) => {
+    if (type === "media_source/resolve_media") {
+      assert.equal(args.media_content_id, "media-source://camera_review/" + camera.entity + "/selected-event");
+      return { url: "/api/camera_review/" + camera.entity + "/selected-event.mp4?authSig=fixture", mime_type: "video/mp4" };
+    }
+    assert.equal(args.service, "widget_playback");
+    assert.equal(args.service_data.device_id, "amzn1.ask.device.fixture");
+    if (args.service_data.event_id) {
+      pending = { entity_id: args.service_data.camera_entity, event_id: args.service_data.event_id };
+      return { response: { queued: true } };
+    }
+    const response = pending || {};
+    pending = undefined;
+    return { response };
+  }));
+  const tap = request(apl + ".UserEvent", { presentationUri: "widget://fixture",
+    arguments: ["widget-play", key, "selected-event"] });
+  tap.context.System.device.deviceId = "amzn1.ask.device.fixture";
+  assert.deepEqual((await handler(tap)).response, { shouldEndSession: true });
+  const launch = request("LaunchRequest");
+  launch.context.System.device.deviceId = tap.context.System.device.deviceId;
+  assert.match(JSON.stringify(await handler(launch)), /selected-event\.mp4/);
+  assert.doesNotMatch(JSON.stringify(await handler(launch)), /selected-event\.mp4/);
 });
 
 test("a widget connection returns the code on the requesting display", async () => {

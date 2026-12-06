@@ -83,11 +83,13 @@ sequence:
 
 Select live sources and any additional recordings-only cameras using **Reconfigure** on the integration. For a recordings-only camera set `"recordingsOnly": true` in the private skill configuration. For a camera with motion recordings instead of object detections, also set `"eventType": "motion"`.
 
-## Recent Protect Events widget
+## Protect Recordings widget
 
-Enable **Data Store Packages** and **Data Store** in the development skill's interfaces. Under **Multimodal Responses → Widget → Create Widget**, upload `widget/recent-events.json`, use the contents of the companion manifest.json on the Manifest tab, save the package as RecentProtectEvents, build the model, and install the widget on the target Echo Show. Tap **Check connection** to display the pairing code inside the widget. You can also open the camera picker on the same Echo and tap **Pair widget**. In Home Assistant, open **Camera Review → Configure**, enter the skill client ID and secret from the Alexa console's **Permissions** page, and enter the six-character code from the display.
+Enable **Data Store Packages** and **Data Store** in the development skill's interfaces. Under **Multimodal Responses → Widget → Create Widget**, upload `widget/recent-events.json`, use the contents of the companion manifest.json on the Manifest tab, save the package as ProtectRecordings, build the model, and install the widget on the target Echo Show. Tap **Check connection** to display the pairing code inside the widget. You can also open the camera picker on the same Echo and tap **Pair widget**. In Home Assistant, open **Camera Review → Configure**, enter the skill client ID and secret from the Alexa console's **Permissions** page, and enter the six-character code from the display.
 
-Home Assistant checks once a minute for the five newest completed motion, detection, and doorbell recordings from the past seven days across the linked user's selected cameras. The widget shows the camera, detection type, and local time. Tapping a row requests a fresh signed recording from Home Assistant. Device pairing and Amazon credentials are stored locally in Home Assistant. Disable updates in Camera Review's options to stop sending event metadata.
+Home Assistant checks once a minute for the five newest completed motion, detection, and doorbell recordings from the past seven days across the linked user's selected cameras. Each row shows the camera, detection type, and local time. In Camera Review’s options, enable thumbnail sharing to add a still from each recording. Anyone holding an image link can retrieve that one JPEG for up to 15 minutes. Disabling sharing invalidates the links immediately.
+
+Select the Home Assistant script that launches the picker by skill ID on the paired display. Tapping a row passes that exact recording to the picker for full-screen playback. A selection expires after 30 seconds or its first use. Opening the picker normally still shows your camera list. Home Assistant stores device pairing and Amazon credentials locally.
 
 ## Development
 

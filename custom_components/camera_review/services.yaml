@@ -12,3 +12,21 @@ connect_widget:
       required: true
       selector:
         text:
+widget_playback:
+  name: Open a widget recording
+  description: Queue a recording for the paired display, or consume its pending selection on launch.
+  fields:
+    device_id:
+      name: Alexa device ID
+      required: true
+      selector:
+        text:
+    camera_entity:
+      name: Selected camera
+      selector:
+        entity:
+          domain: camera
+    event_id:
+      name: Selected Protect event
+      selector:
+        text:

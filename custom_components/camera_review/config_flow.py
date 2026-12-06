@@ -52,6 +52,8 @@ class WidgetOptions(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             options["enabled"] = user_input["enabled"]
+            options["thumbnails"] = user_input.get("thumbnails", False)
+            options["picker_script"] = user_input.get("picker_script")
             for key in ("client_id", "client_secret"):
                 if value := user_input.get(key, "").strip():
                     options[key] = value
@@ -77,6 +79,9 @@ class WidgetOptions(config_entries.OptionsFlow):
                 return self.async_create_entry(title="", data=options)
         return self.async_show_form(step_id="init", errors=errors, data_schema=vol.Schema({
             vol.Required("enabled", default=options.get("enabled", True)): bool,
+            vol.Required("thumbnails", default=options.get("thumbnails", False)): bool,
+            vol.Optional("picker_script", description={"suggested_value": options.get("picker_script")}):
+                selector.EntitySelector(selector.EntitySelectorConfig(domain="script")),
             vol.Optional("client_id", default=options.get("client_id", "")): str,
             vol.Optional("client_secret"): selector.TextSelector(selector.TextSelectorConfig(
                 type=selector.TextSelectorType.PASSWORD)),
