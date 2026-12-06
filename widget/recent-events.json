@@ -11,7 +11,7 @@
       "item": {
         "type": "Container", "width": "100vw", "height": "100vh", "padding": "3vw",
         "items": [
-          {"type": "Text", "text": "Protect recordings", "color": "#FFFFFF", "fontSize": "${Math.min(24, viewport.height * 0.08)}", "fontWeight": "bold", "maxLines": 1},
+          {"type": "Text", "text": "Protect event gallery", "color": "#FFFFFF", "fontSize": "${Math.min(24, viewport.height * 0.08)}", "fontWeight": "bold", "maxLines": 1},
           {"type": "TouchWrapper", "display": "${recent.ready ? 'none' : 'normal'}", "grow": 1, "width": "100%",
             "accessibilityLabel": "Check connection",
             "onPress": [
@@ -26,7 +26,12 @@
               "accessibilityLabel": "${recent.rows[data].camera}, ${recent.rows[data].kind}, ${recent.rows[data].time}",
               "onPress": {"type": "SendEvent", "flags": {"interactionMode": "STANDARD"}, "arguments": ["widget-play", "${recent.rows[data].cameraKey}", "${recent.rows[data].id}"]},
               "item": {"type": "Container", "width": "100%", "height": "100%", "direction": "row", "alignItems": "center", "items": [
-                {"type": "Image", "display": "${recent.rows[data].thumbnail ? 'normal' : 'none'}", "source": "${recent.rows[data].thumbnail}", "width": "23vw", "height": "15vh", "scale": "best-fill"},
+                {"type": "Frame", "width": "23vw", "height": "15vh", "backgroundColor": "#26343C", "item":
+                  {"type": "Container", "width": "100%", "height": "100%", "items": [
+                    {"type": "Text", "id": "imageStatus${data}", "width": "100%", "height": "100%", "textAlign": "center", "textAlignVertical": "center", "color": "#CBD8DC", "fontSize": "${Math.min(13, viewport.height * 0.04)}", "text": "${recent.rows[data].thumbnail ? 'Loading…' : 'No preview'}"},
+                    {"type": "Image", "position": "absolute", "top": 0, "left": 0, "width": "100%", "height": "100%", "scale": "best-fill", "source": "${recent.rows[data].thumbnail}",
+                      "onFail": {"type": "SetValue", "componentId": "imageStatus${data}", "property": "text", "value": "Unavailable"}}
+                  ]}},
                 {"type": "Container", "grow": 1, "width": 0, "paddingLeft": "2vw", "justifyContent": "center", "items": [
                 {"type": "Text", "text": "${recent.rows[data].camera} · ${recent.rows[data].kind}", "color": "#FFFFFF", "fontSize": "${Math.min(19, viewport.height * 0.063)}", "maxLines": 1},
                 {"type": "Text", "text": "${recent.rows[data].time}", "color": "#AAC0CA", "fontSize": "${Math.min(15, viewport.height * 0.05)}", "maxLines": 1}

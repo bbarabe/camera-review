@@ -83,9 +83,9 @@ sequence:
 
 Select live sources and any additional recordings-only cameras using **Reconfigure** on the integration. For a recordings-only camera set `"recordingsOnly": true` in the private skill configuration. For a camera with motion recordings instead of object detections, also set `"eventType": "motion"`.
 
-## Protect Recordings widget
+## Protect Event Gallery widget
 
-Enable **Data Store Packages** and **Data Store** in the development skill's interfaces. Under **Multimodal Responses → Widget → Create Widget**, upload `widget/recent-events.json`, use the contents of the companion manifest.json on the Manifest tab, save the package as ProtectRecordings, build the model, and install the widget on the target Echo Show. Tap **Check connection** to display the pairing code inside the widget. You can also open the camera picker on the same Echo and tap **Pair widget**. In Home Assistant, open **Camera Review → Configure**, enter the skill client ID and secret from the Alexa console's **Permissions** page, and enter the six-character code from the display.
+Enable **Data Store Packages** and **Data Store** in the development skill's interfaces. Under **Multimodal Responses → Widget → Create Widget**, upload `widget/recent-events.json`, use the contents of the companion manifest.json on the Manifest tab, save the package as ProtectEventGallery, build the model, and install the widget on the target Echo Show. Tap **Check connection** to display the pairing code inside the widget. You can also open the camera picker on the same Echo and tap **Pair widget**. In Home Assistant, open **Camera Review → Configure**, enter the skill client ID and secret from the Alexa console's **Permissions** page, and enter the six-character code from the display.
 
 Home Assistant checks once a minute for the five newest completed motion, detection, and doorbell recordings from the past seven days across the linked user's selected cameras. Each row shows the camera, detection type, and local time. In Camera Review’s options, enable thumbnail sharing to add a still from each recording. Anyone holding an image link can retrieve that one JPEG for up to 15 minutes. Disabling sharing invalidates the links immediately.
 
