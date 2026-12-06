@@ -53,21 +53,25 @@ sequence:
     value_template: "{{ view is defined and view is string and view in views }}"
   - delay:
       seconds: 2
-  - variables:
-      sent_at: "{{ as_timestamp(now()) * 1000 }}"
-  - action: media_player.play_media
-    target:
-      entity_id: media_player.example_show
-    data:
-      media_content_type: custom
-      media_content_id: go home
-  - wait_template: >-
-      {{ state_attr('media_player.example_show', 'last_called_timestamp') | float(0) >= sent_at | float
-         and (state_attr('media_player.example_show', 'last_called_summary') | default('', true) | lower) == 'go home' }}
-    timeout: "00:00:12"
-    continue_on_timeout: true
-  - delay:
-      seconds: 3
+  - if:
+      - condition: template
+        value_template: "{{ view != 'monitor' }}"
+    then:
+      - variables:
+          sent_at: "{{ as_timestamp(now()) * 1000 }}"
+      - action: media_player.play_media
+        target:
+          entity_id: media_player.example_show
+        data:
+          media_content_type: custom
+          media_content_id: go home
+      - wait_template: >-
+          {{ state_attr('media_player.example_show', 'last_called_timestamp') | float(0) >= sent_at | float
+             and (state_attr('media_player.example_show', 'last_called_summary') | default('', true) | lower) == 'go home' }}
+        timeout: "00:00:12"
+        continue_on_timeout: true
+      - delay:
+          seconds: 3
   - action: media_player.play_media
     target:
       entity_id: media_player.example_show
