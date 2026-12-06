@@ -20,7 +20,7 @@ media_package = ModuleType("review_media_fixture")
 media_package.__path__ = [sys.path[0]]
 sys.modules[media_package.__name__] = media_package
 from review_media_fixture.live import LiveSegments, mp4_response
-from aiohttp.test_utils import make_mocked_request
+from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 
 BINARY = os.environ.get("FFMPEG_BINARY") or shutil.which("ffmpeg")
 
@@ -80,8 +80,18 @@ class StreamTest(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(mosaic.close)
         live = LiveSegments(BINARY, mosaic.url, "camera.example_monitor")
         self.addAsyncCleanup(live.close)
+        app = web.Application()
+        app.router.add_get("/monitor.mp4", live.stream)
+        client = TestClient(TestServer(app))
+        await client.start_server()
+        self.addAsyncCleanup(client.close)
+        async with client.head("/monitor.mp4") as head:
+            self.assertEqual(head.status, 200)
+            self.assertEqual(head.content_type, "video/mp4")
+            self.assertFalse(live.viewers)
+        # One HTTP connection and one decoder span both tile arrangements.
         async with ffmpeg(BINARY, ["-analyzeduration", "300000", "-probesize", "50000",
-                "-i", mosaic.url, "-an", "-vf", "scale=16:8", "-vcodec", "rawvideo",
+                "-i", str(client.make_url("/monitor.mp4")), "-an", "-vf", "scale=16:8", "-vcodec", "rawvideo",
                 "-threads", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]) as viewer:
             async def wait_colors(palette):
                 async with asyncio.timeout(32):
@@ -105,6 +115,7 @@ class StreamTest(unittest.IsolatedAsyncioTestCase):
                 mp4_response(make_mocked_request("GET", "/", headers={"Range": f"bytes={len(first)}-"}), first)
             selection.record("e", 5)
             await wait_colors([(255, 255, 0), *fixed])
+            self.assertEqual(len(live.viewers), 1)
             # Decode closed MP4s through the same path a viewer uses and verify
             # that the replacement appears in the first tile while the others stay put.
             for offset in range(1, 5):

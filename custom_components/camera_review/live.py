@@ -1,4 +1,4 @@
-"""Remux the on-demand activity stream into independently playable MP4s."""
+"""Serve the activity stream as continuous or independently playable MP4."""
 import asyncio
 from collections import deque
 from contextlib import suppress
@@ -25,6 +25,7 @@ class LiveSegments:
         self.worker = None
         self.expiry = None
         self.closed = False
+        self.viewers = set()
         self.changed = asyncio.Event()
         self.reset()
 
@@ -96,9 +97,48 @@ class LiveSegments:
             self.worker = None
             self.reset()
 
+    async def stream(self, request):
+        """Send one MP4 header and a continuous sequence of keyframe fragments."""
+        headers = {"Content-Type": "video/mp4", "Cache-Control": "private, no-store",
+                   "Accept-Ranges": "none", "X-Accel-Buffering": "no"}
+        if self.closed:
+            raise web.HTTPGone()
+        if request.method == "HEAD":
+            return web.StreamResponse(headers=headers)
+        if len(self.viewers) >= 4:
+            raise web.HTTPServiceUnavailable(headers={"Retry-After": "3"})
+        task = asyncio.current_task()
+        self.viewers.add(task)
+        response = web.StreamResponse(headers=headers)
+        try:
+            async with ffmpeg(self.binary, [
+                "-analyzeduration", "2500000", "-probesize", "1500000", "-i", self.source,
+                "-map", "0:v:0", "-map", "0:a:0", "-c", "copy", "-bsf:a", "aac_adtstoasc",
+                "-f", "mp4", "-movflags", "+frag_keyframe+delay_moov+default_base_moof",
+                "-flush_packets", "1", "pipe:1"
+            ]) as proc:
+                chunk = await asyncio.wait_for(proc.stdout.read(65536), 15)
+                if not chunk:
+                    raise web.HTTPBadGateway(reason="Live video did not start")
+                await response.prepare(request)
+                while chunk:
+                    await asyncio.wait_for(response.write(chunk), 10)
+                    chunk = await asyncio.wait_for(proc.stdout.read(65536), 12)
+        except (TimeoutError, ConnectionError, OSError) as err:
+            if not response.prepared:
+                raise web.HTTPBadGateway(reason="Live video unavailable") from err
+        finally:
+            self.viewers.discard(task)
+        return response
+
     async def close(self):
         self.closed = True
         self.notify()
+        viewers = list(self.viewers)
+        for task in viewers:
+            task.cancel()
+        if viewers:
+            await asyncio.gather(*viewers, return_exceptions=True)
         if self.worker:
             self.worker.cancel()
             with suppress(asyncio.CancelledError):

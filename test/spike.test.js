@@ -126,28 +126,23 @@ test("Watch live hands the selected single camera to the native viewer", async (
   assert.equal(calls.length, before);
 });
 
-test("Live plays signed ordered MP4 batches inside APL and advances the displayed document", async () => {
-  const generation = "0011223344556677";
-  const ids = [];
-  const native = buildHandler(async (_, work) => work((type, args) => {
+test("Live renders one continuous signed MP4 with no timed restart", async () => {
+  let calls = 0;
+  const handle = buildHandler(async (_, work) => work((type, args) => {
     assert.equal(type, "media_source/resolve_media");
-    const id = args.media_content_id.split("/live/")[1];
-    ids.push(id);
-    const number = id === "start" ? 10 : Number(id.split("/").at(-1));
-    return { mime_type: "video/mp4", url: "/api/camera_review_live/" + generation + "/" + number + ".mp4?authSig=test" };
+    assert.equal(args.media_content_id, "media-source://camera_review/live/continuous");
+    calls++;
+    return { mime_type: "video/mp4", url: "/api/camera_review_live/monitor.mp4?authSig=test" };
   }));
-  const start = await native(request(apl + ".UserEvent", { arguments: ["monitor", 2] }));
+  const start = await handle(request(apl + ".UserEvent", { arguments: ["monitor", 2] }));
   const doc = start.response.directives[0];
-  assert.equal(doc.token, "monitor-" + generation + "-14");
-  assert.deepEqual(ids, ["start", ...[11, 12, 13].map(i => "part/" + generation + "/" + i)]);
-  assert.equal(doc.datasources.review.properties.clips.length, 4);
+  assert.equal(calls, 1);
+  assert.equal(doc.token, "activity-monitor");
+  assert.match(doc.datasources.review.properties.stream, /monitor\.mp4\?authSig=test$/);
+  const video = doc.document.mainTemplate.item.items.find(item => item.type === "Video");
+  assert.equal(typeof video.source, "string");
+  assert.equal(video.onEnd.type, "SetValue");
   assert.ok(!JSON.stringify(start.sessionAttributes).includes("authSig"));
-  const next = request(apl + ".UserEvent", { arguments: ["monitor-next", 2, generation + "/14"] });
-  next.request.token = doc.token;
-  const follow = await native(next);
-  assert.equal(follow.response.directives[0].token, "monitor-" + generation + "-18");
-  next.request.token = "cameras-events";
-  assert.deepEqual((await native(next)).response, {});
 });
 
 test("Protect opens on a camera picker with a single tap to the grid", async () => {

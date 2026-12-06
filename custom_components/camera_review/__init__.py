@@ -43,6 +43,7 @@ def live_cameras(hass, entry):
 async def async_setup(hass, config):
     hass.http.register_view(ClipView(hass))
     hass.http.register_view(LiveView(hass))
+    hass.http.register_view(ContinuousView(hass))
     return True
 
 
@@ -157,18 +158,34 @@ class LiveView(HomeAssistantView):
     def __init__(self, hass):
         self.hass = hass
 
-    async def get(self, request, generation, number):
+    def authorized_monitor(self, request):
         cache = self.hass.data.get(DOMAIN)
         live = cache.live if cache else None
-        if not live or not re.fullmatch(r"[0-9]{1,10}", number):
+        if not live:
             raise web.HTTPNotFound()
         if not request[KEY_HASS_USER].permissions.check_entity(live.entity_id, POLICY_READ):
             raise web.HTTPForbidden()
+        return live
+
+    async def get(self, request, generation, number):
+        live = self.authorized_monitor(request)
+        if not re.fullmatch(r"[0-9]{1,10}", number):
+            raise web.HTTPNotFound()
         try:
             block = await live.get(generation, int(number))
         except TimeoutError as err:
             raise web.HTTPGatewayTimeout() from err
         return mp4_response(request, block)
+
+    head = get
+
+
+class ContinuousView(LiveView):
+    url = "/api/camera_review_live/monitor.mp4"
+    name = "api:camera_review:continuous"
+
+    async def get(self, request):
+        return await self.authorized_monitor(request).stream(request)
 
     head = get
 

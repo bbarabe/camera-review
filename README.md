@@ -12,9 +12,9 @@ Expose the **Activity Monitor** camera to Alexa under **Settings → Voice assis
 
 ## How playback works
 
-The skill opens on **Protect**. Tap **Live** for the four-camera grid. Home Assistant packages the running monitor into three-second MP4s and the skill requests four at a time. This reuses the encoded camera feed. Playback trails the cameras by several seconds and may pause as the Show loads another group. Tap **Cameras** to return to the picker or **Retry** to rejoin the latest footage.
+The skill opens on **Protect**. Tap **Live** for the four-camera grid. The skill opens one signed MP4 URL and keeps the same video player on screen while cameras change. Home Assistant copies the existing H.264 video and AAC audio into a continuously streamed fragmented MP4. Tap **Cameras** to return to the picker or **Retry** to reconnect.
 
-The linked user needs read access to the Activity Monitor entity. Each MP4 uses a short-lived signed URL and supports byte-range requests. Viewers share one segmenter, which keeps up to eight completed clips in memory and stops after 30 seconds without a request.
+The linked user needs read access to the Activity Monitor entity. A live request starts a remuxer for that viewer and shares the mosaic encoder with other viewers. Disconnecting stops that remuxer. Home Assistant accepts up to four simultaneous continuous MP4 viewers. This live endpoint is unseekable. Recorded events use separate, seekable MP4s.
 
 Tap a camera in the picker to browse its recordings. **Watch live** on a camera's event list opens that individual camera in the native viewer on the configured Echo and ends the skill session. Reopen the picker to resume browsing.
 
@@ -39,7 +39,7 @@ Use an existing UniFi Protect integration that can browse event recordings and a
 4. Configure OAuth **Authorization Code Grant** against the same Home Assistant origin, using `/auth/authorize` and `/auth/token`, credentials in the request body and the scope `intent`. Use the Alexa regional client ID appropriate for your account. For US accounts it is `https://pitangui.amazon.com/` including the trailing slash. The linked token carries that HA user’s permissions. [Home Assistant account linking](https://www.home-assistant.io/integrations/alexa.intent/#account-linking)
 5. Enable **Development** testing. Enable the development skill in the Alexa mobile app with the account used on the Echo Show and link Home Assistant. Say **“Alexa, open Protect Station.”**
 
-If Alexa+ stays in chat, you can launch the picker directly on a chosen Echo Show. Create a Home Assistant script that calls `media_player.play_media` on that Show's Alexa Media Player entity. Set `media_content_type` to `skill` and `media_content_id` to your private Alexa skill ID. Expose the script to Alexa with a distinct name and say “Alexa, activate” followed by that name.
+If Alexa+ stays in chat or reports that the skill is unsupported, use a voice shortcut that launches the picker by skill ID on the chosen Echo Show. Create a Home Assistant script that calls `media_player.play_media` on that Show's Alexa Media Player entity. Set `media_content_type` to `skill` and `media_content_id` to your private Alexa skill ID. Expose the script to Alexa with a distinct name and say “Alexa, activate” followed by that name.
 
 Install the Alexa and Home Assistant components independently. If the integration is absent, the skill can still use a matching private My media file named `camera-review-<event-id>.mp4` or try the original Protect export. When diagnosing playback, compare the same event in the Protect media browser and check the codec and range support of the selected source.
 

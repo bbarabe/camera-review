@@ -1,5 +1,5 @@
 const { cameras, liveScript, displayName } = require("./settings");
-const { withHomeAssistant, recentEvents, playbackUrl, belongsToRecorder, liveBatch } = require("./protect");
+const { withHomeAssistant, recentEvents, playbackUrl, belongsToRecorder, liveMonitorUrl } = require("./protect");
 const { apl, control, cameraPicker, eventList, player, liveMonitor } = require("./views");
 
 function say(message, end = true) {
@@ -21,7 +21,7 @@ function buildHandler(connect = withHomeAssistant) {
     if (req.type === "SessionEndedRequest" || ["AMAZON.CancelIntent", "AMAZON.StopIntent"].includes(intent)) {
       return { version: "1.0", response: { shouldEndSession: true } };
     }
-    if (!system?.device?.supportedInterfaces?.[apl]) return say("On your Echo Show, say Alexa, open Protect Station.");
+    if (!system?.device?.supportedInterfaces?.[apl]) return say("Open the camera picker on your Echo Show.");
     if (!system.user?.accessToken) {
       const result = say("Link Camera Review to Home Assistant in the Alexa app, then open it again.");
       result.response.card = { type: "LinkAccount" };
@@ -33,14 +33,13 @@ function buildHandler(connect = withHomeAssistant) {
     let selected = validCamera(attrs.camera) ? attrs.camera : 0;
     let playId;
     let position;
-    let cursor;
     let live = intent === "LiveMonitorIntent" ? "monitor" : intent === "LiveCameraIntent" ? "camera" : null;
     if (intent === "ChooseCameraIntent") {
       return visual(cameraPicker(cameras, selected), attrs);
     }
     if (req.type === apl + ".UserEvent") {
       const [action, index, id] = req.arguments || [];
-      if (!validCamera(index)) return say("Say Alexa, open Protect Station to refresh your cameras.");
+      if (!validCamera(index)) return say("Reopen the camera picker to refresh your cameras.");
       selected = index;
       if (action === "pick-events") {
         return visual(cameraPicker(cameras, selected), { camera: selected });
@@ -48,12 +47,12 @@ function buildHandler(connect = withHomeAssistant) {
       if (action === "play") playId = id;
       else if (action === "monitor" || action === "pick-live") live = "monitor";
       else if (action === "monitor-next") {
+        // An older document can finish its last playlist during a deployment.
         const token = req.token ?? envelope.context?.[apl]?.token;
         if (typeof id !== "string" || token !== "monitor-" + id.replace("/", "-")) {
           return { version: "1.0", response: {} };
         }
         live = "monitor";
-        cursor = id;
       }
       else if (action === "live") live = "camera";
       else if (action !== "camera") return say("Select a camera or a recording.", false);
@@ -98,8 +97,8 @@ function buildHandler(connect = withHomeAssistant) {
     try {
       return await connect(system.user.accessToken, async call => {
         if (live === "monitor") {
-          const batch = await liveBatch(call, cursor);
-          return visual(liveMonitor(selected, batch), { camera: selected });
+          const url = await liveMonitorUrl(call);
+          return visual(liveMonitor(selected, url), { camera: selected });
         }
         if (live === "camera") {
           if (!liveScript || !/^script\.[a-z0-9_]+$/.test(liveScript)) throw new Error("Missing display script");
@@ -129,7 +128,7 @@ function buildHandler(connect = withHomeAssistant) {
       }
       if (live) return say("The live feed is unavailable. Say show events or choose another camera.", false);
       return say(wantsVideo ? "Protect could not open that recording. Say show events to choose another."
-        : "I couldn't load the recordings from Home Assistant. Say Alexa, open Protect Station to try again.", false);
+        : "I couldn't load the recordings from Home Assistant. Reopen the camera picker to try again.", false);
     }
   };
 }

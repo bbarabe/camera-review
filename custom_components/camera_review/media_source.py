@@ -22,6 +22,8 @@ class ReviewMediaSource(MediaSource):
         cache = self.hass.data.get(DOMAIN)
         if entity == "live" and cache and cache.live and not cache.live.closed:
             live = cache.live
+            if event == "continuous":
+                return PlayMedia("/api/camera_review_live/monitor.mp4", "video/mp4")
             if event == "start":
                 generation, number = live.start_position()
             else:
