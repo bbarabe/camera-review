@@ -1,7 +1,7 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "camera review",
+      "invocationName": "protect station",
       "intents": [
         {
           "name": "ChooseCameraIntent",

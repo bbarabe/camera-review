@@ -1,6 +1,6 @@
 # Camera Review
 
-Camera Review creates an **Activity Monitor** camera in Home Assistant and provides a native Protect camera picker for live views and recorded events on Echo Show. Open the picker and tap **Live** to watch the four most recently active cameras. To browse a camera’s recordings, say “Alexa, ask Camera Review to show Parking events,” using your camera name.
+Camera Review creates an **Activity Monitor** camera in Home Assistant and provides a native Protect camera picker for live views and recorded events on Echo Show. Open the picker and tap **Live** to watch the four most recently active cameras. To browse a camera’s recordings, say “Alexa, ask Protect Station to show Parking events,” using your camera name.
 
 ## Activity Monitor
 
@@ -37,7 +37,7 @@ Use an existing UniFi Protect integration that can browse event recordings and a
 2. Copy `lambda/config.example.json` to `lambda/config.json`. Enter the HTTPS origin your Show can reach, the camera entity IDs and each camera’s Protect media browser ID. To find the IDs, browse the `media-source://unifiprotect` root with Home Assistant’s `media_source/browse_media` WebSocket command, open the recorder and read the camera entries. Keep the local configuration and generated ZIP private.
 3. Run `python scripts/package_skill.py`. It generates `camera-review.zip` and `model/en-US.private.json` with the configured camera names and optional per-camera `synonyms`. In the Alexa developer console, import the private model in the JSON editor and choose **Save** and **Build Skill**. Under **Code → Import Code**, import the ZIP and choose **Deploy**. Alexa-hosted installs the pinned dependency.
 4. Configure OAuth **Authorization Code Grant** against the same Home Assistant origin, using `/auth/authorize` and `/auth/token`, credentials in the request body and the scope `intent`. Use the Alexa regional client ID appropriate for your account. For US accounts it is `https://pitangui.amazon.com/` including the trailing slash. The linked token carries that HA user’s permissions. [Home Assistant account linking](https://www.home-assistant.io/integrations/alexa.intent/#account-linking)
-5. Enable **Development** testing. Enable the development skill in the Alexa mobile app with the account used on the Echo Show and link Home Assistant. Say **“Alexa, open Camera Review.”**
+5. Enable **Development** testing. Enable the development skill in the Alexa mobile app with the account used on the Echo Show and link Home Assistant. Say **“Alexa, open Protect Station.”**
 
 If Alexa+ stays in chat, you can launch the picker directly on a chosen Echo Show. Create a Home Assistant script that calls `media_player.play_media` on that Show's Alexa Media Player entity. Set `media_content_type` to `skill` and `media_content_id` to your private Alexa skill ID. Expose the script to Alexa with a distinct name and say “Alexa, activate” followed by that name.
 

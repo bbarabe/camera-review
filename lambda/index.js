@@ -21,7 +21,7 @@ function buildHandler(connect = withHomeAssistant) {
     if (req.type === "SessionEndedRequest" || ["AMAZON.CancelIntent", "AMAZON.StopIntent"].includes(intent)) {
       return { version: "1.0", response: { shouldEndSession: true } };
     }
-    if (!system?.device?.supportedInterfaces?.[apl]) return say("Open Camera Review on your Echo Show to see recordings.");
+    if (!system?.device?.supportedInterfaces?.[apl]) return say("On your Echo Show, say Alexa, open Protect Station.");
     if (!system.user?.accessToken) {
       const result = say("Link Camera Review to Home Assistant in the Alexa app, then open it again.");
       result.response.card = { type: "LinkAccount" };
@@ -40,7 +40,7 @@ function buildHandler(connect = withHomeAssistant) {
     }
     if (req.type === apl + ".UserEvent") {
       const [action, index, id] = req.arguments || [];
-      if (!validCamera(index)) return say("Open Camera Review again to refresh your cameras.");
+      if (!validCamera(index)) return say("Say Alexa, open Protect Station to refresh your cameras.");
       selected = index;
       if (action === "pick-events") {
         return visual(cameraPicker(cameras, selected), { camera: selected });
@@ -129,7 +129,7 @@ function buildHandler(connect = withHomeAssistant) {
       }
       if (live) return say("The live feed is unavailable. Say show events or choose another camera.", false);
       return say(wantsVideo ? "Protect could not open that recording. Say show events to choose another."
-        : "I couldn't load the recordings from Home Assistant. Try opening Camera Review again.", false);
+        : "I couldn't load the recordings from Home Assistant. Say Alexa, open Protect Station to try again.", false);
     }
   };
 }
