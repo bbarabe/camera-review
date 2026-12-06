@@ -4,26 +4,26 @@
     "version": "2023.1",
     "extensions": [{"name": "DataStore", "uri": "alexaext:datastore:10"}],
     "settings": {"DataStore": {"dataBindings": [
-      {"namespace": "protect", "key": "recent", "dataBindingName": "recent", "dataType": "object"}
+      {"namespace": "protect", "key": "recent", "dataBindingName": "recent", "dataType": "OBJECT"}
     ]}},
     "mainTemplate": {
       "parameters": ["payload"],
       "item": {
         "type": "Container", "width": "100vw", "height": "100vh", "padding": "3vw",
         "items": [
-          {"type": "Text", "text": "Recent Protect events", "color": "#FFFFFF", "fontSize": "8vh", "fontWeight": "bold", "maxLines": 1},
-          {"type": "TouchWrapper", "when": "${!recent.ready}", "grow": 1, "width": "100%",
+          {"type": "Text", "text": "Recent Protect events", "color": "#FFFFFF", "fontSize": "${Math.min(24, viewport.height * 0.08)}", "fontWeight": "bold", "maxLines": 1},
+          {"type": "TouchWrapper", "display": "${recent.ready ? 'none' : 'normal'}", "grow": 1, "width": "100%",
             "accessibilityLabel": "Connect this widget",
             "onPress": {"type": "SendEvent", "flags": {"interactionMode": "STANDARD"}, "arguments": ["widget-connect"]},
-            "item": {"type": "Text", "text": "Connect this widget", "color": "#83E4CE", "fontSize": "7vh", "textAlignVertical": "center"}},
-          {"type": "Text", "when": "${recent.ready && !recent.rows.length}", "text": "No completed events in the past seven days.", "color": "#CFD6DC", "fontSize": "6vh"},
-          {"type": "Sequence", "when": "${recent.ready && recent.rows.length > 0}", "width": "100%", "height": 0, "grow": 1, "data": "${recent.rows}",
-            "item": {"type": "TouchWrapper", "width": "100%", "height": "17vh",
-              "accessibilityLabel": "${data.camera}, ${data.kind}, ${data.time}",
-              "onPress": {"type": "SendEvent", "flags": {"interactionMode": "STANDARD"}, "arguments": ["widget-play", "${data.cameraKey}", "${data.id}"]},
+            "item": {"type": "Text", "text": "Connect this widget", "color": "#83E4CE", "fontSize": "${Math.min(21, viewport.height * 0.07)}", "textAlignVertical": "center"}},
+          {"type": "Text", "display": "${recent.ready && !recent.rows.length ? 'normal' : 'none'}", "text": "No completed events in the past seven days.", "color": "#CFD6DC", "fontSize": "${Math.min(19, viewport.height * 0.06)}"},
+          {"type": "Container", "display": "${recent.ready && recent.rows.length ? 'normal' : 'none'}", "width": "100%", "height": 0, "grow": 1, "data": [0, 1, 2, 3, 4],
+            "item": {"type": "TouchWrapper", "display": "${recent.rows[data].id ? 'normal' : 'none'}", "width": "100%", "height": "17vh",
+              "accessibilityLabel": "${recent.rows[data].camera}, ${recent.rows[data].kind}, ${recent.rows[data].time}",
+              "onPress": {"type": "SendEvent", "flags": {"interactionMode": "STANDARD"}, "arguments": ["widget-play", "${recent.rows[data].cameraKey}", "${recent.rows[data].id}"]},
               "item": {"type": "Container", "width": "100%", "justifyContent": "center", "items": [
-                {"type": "Text", "text": "${data.camera} · ${data.kind}", "color": "#FFFFFF", "fontSize": "6.3vh", "maxLines": 1},
-                {"type": "Text", "text": "${data.time}", "color": "#AAC0CA", "fontSize": "5vh", "maxLines": 1}
+                {"type": "Text", "text": "${recent.rows[data].camera} · ${recent.rows[data].kind}", "color": "#FFFFFF", "fontSize": "${Math.min(19, viewport.height * 0.063)}", "maxLines": 1},
+                {"type": "Text", "text": "${recent.rows[data].time}", "color": "#AAC0CA", "fontSize": "${Math.min(15, viewport.height * 0.05)}", "maxLines": 1}
               ]}}
           }
         ]
