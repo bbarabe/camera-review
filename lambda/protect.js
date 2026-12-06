@@ -148,4 +148,27 @@ async function recentEvents(call, camera, withImages = true) {
   }));
 }
 
-module.exports = { withHomeAssistant, recentEvents, mediaUrl, playbackUrl, belongsToRecorder };
+async function liveBatch(call, cursor) {
+  if (cursor !== undefined && !/^[0-9a-f]{16}\/[0-9]{1,10}$/.test(cursor)) throw new Error("Invalid live cursor");
+  async function resolve(part) {
+    const media = await call("media_source/resolve_media", {
+      media_content_id: "media-source://camera_review/live/" + part, expires: 120
+    });
+    const url = new URL(media.url, config.origin);
+    const path = /^\/api\/camera_review_live\/([0-9a-f]{16})\/([0-9]{1,10})\.mp4$/.exec(url.pathname);
+    if (!path || !url.searchParams.get("authSig") || media.mime_type !== "video/mp4") {
+      throw new Error("Unexpected live segment");
+    }
+    return { generation: path[1], number: Number(path[2]), url: config.origin + url.pathname + url.search };
+  }
+  const first = await resolve(cursor === undefined ? "start" : "next/" + cursor);
+  const clips = await Promise.all([1, 2, 3].map(async offset => {
+    const number = first.number + offset;
+    const part = await resolve("part/" + first.generation + "/" + number);
+    if (part.generation !== first.generation || part.number !== number) throw new Error("Live segment changed");
+    return part.url;
+  }));
+  return { clips: [first.url, ...clips], next: first.generation + "/" + (first.number + 4) };
+}
+
+module.exports = { withHomeAssistant, recentEvents, mediaUrl, playbackUrl, belongsToRecorder, liveBatch };

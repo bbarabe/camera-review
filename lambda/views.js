@@ -33,7 +33,7 @@ function render(token, body, data = {}) {
   };
 }
 
-function cameraPicker(cameras, selected, displayName) {
+function cameraPicker(cameras, selected) {
   const rows = [];
   for (let start = 0; start < cameras.length; start += 3) {
     rows.push({ type: "Container", direction: "row", width: "100%", spacing: 8,
@@ -44,7 +44,7 @@ function cameraPicker(cameras, selected, displayName) {
     type: "Container", padding: "3vh", items: [
       { type: "Container", direction: "row", width: "100%", paddingBottom: 12, items: [
         text("Protect", "7vh", { width: "67%" }), button("Live", send("monitor", selected)) ] },
-      text(displayName ? "Live on " + displayName + " · Choose a camera for events" : "Choose a camera for events",
+      text("Choose a camera for events",
         "3.6vh", { color: "#b8c9d3" }),
       { type: "ScrollView", width: "100%", height: 0, grow: 1,
         item: { type: "Container", width: "100%", items: rows } }
@@ -90,7 +90,7 @@ function eventList(cameras, selected, events, displayName) {
         text(camera.name + " events", "5.4vh", { width: "52%", maxLines: 1 }),
         button("Live", send("monitor", selected)),
         ...(camera.recordingsOnly ? [] : [button("Watch live", send("live", selected))]) ] },
-      ...(displayName ? [text("Live on " + displayName, "3.5vh", { color: "#b8c9d3" })] : []),
+      ...(displayName && !camera.recordingsOnly ? [text("Watch live on " + displayName, "3.5vh", { color: "#b8c9d3" })] : []),
       { type: "Container", direction: "row", width: "100%", paddingTop: 8, paddingBottom: 8,
         items: cameraButtons(cameras, selected) },
       rows.length ? { type: "Sequence", width: "100%", height: 0, grow: 1, data: "${payload.review.properties.events}", items: [eventRow] }
@@ -118,4 +118,27 @@ function player(camera, selected, title, url) {
   }, { title: camera.name + "  ·  " + title, clip: url });
 }
 
-module.exports = { apl, control, cameraPicker, eventList, player };
+function liveMonitor(selected, batch) {
+  const status = value => ({ type: "SetValue", componentId: "status", property: "text", value });
+  return render("monitor-" + batch.next.replace("/", "-"), {
+    type: "Container", id: "monitor", padding: "1.5vh", bind: [{ name: "failed", value: false }],
+    items: [
+      { type: "Video", when: "${!environment.disallowVideo}", width: "100%", height: 0, grow: 1,
+        id: "grid", autoplay: true, audioTrack: "foreground", scale: "best-fit",
+        source: "${payload.review.properties.clips}",
+        onPlay: status(""),
+        onTrackFail: [
+          { type: "SetValue", componentId: "monitor", property: "failed", value: true },
+          status("Video interrupted (code ${event.errorCode}). Tap Retry.")
+        ],
+        onEnd: { ...send("monitor-next", selected, batch.next), when: "${!failed}" } },
+      text("${environment.disallowVideo ? 'Video is unavailable on this display.' : 'Loading live cameras…'}", "3.5vh",
+        { id: "status", height: "5vh", maxLines: 1 }),
+      { type: "Container", direction: "row", width: "100%", items: [
+        text("Activity Monitor", "4.7vh", { width: "45%", maxLines: 1 }),
+        button("Cameras", send("pick-events", selected)), button("Retry", send("monitor", selected)) ] }
+    ]
+  }, { clips: batch.clips.map(url => ({ url })) });
+}
+
+module.exports = { apl, control, cameraPicker, eventList, player, liveMonitor };

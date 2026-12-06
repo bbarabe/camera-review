@@ -17,6 +17,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from uiprotect.exceptions import NvrError
 
 from .clips import encode
+from .live import mp4_response
 
 DOMAIN = "camera_review"
 EVENT_ID = re.compile(r"[A-Za-z0-9-]{1,80}")
@@ -41,6 +42,7 @@ def live_cameras(hass, entry):
 
 async def async_setup(hass, config):
     hass.http.register_view(ClipView(hass))
+    hass.http.register_view(LiveView(hass))
     return True
 
 
@@ -70,6 +72,7 @@ class ClipCache:
     def __init__(self, hass, entities):
         self.hass = hass
         self.entities = frozenset(entities)
+        self.live = None
         self.jobs = {}
         self.slots = asyncio.Semaphore(1)
         self.closed = False
@@ -144,6 +147,30 @@ class ClipCache:
             await encode(get_ffmpeg_manager(self.hass).binary, source, target)
             await self.hass.async_add_executor_job(source.unlink)
             return target
+
+
+class LiveView(HomeAssistantView):
+    url = "/api/camera_review_live/{generation}/{number}.mp4"
+    name = "api:camera_review:live"
+    requires_auth = True
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def get(self, request, generation, number):
+        cache = self.hass.data.get(DOMAIN)
+        live = cache.live if cache else None
+        if not live or not re.fullmatch(r"[0-9]{1,10}", number):
+            raise web.HTTPNotFound()
+        if not request[KEY_HASS_USER].permissions.check_entity(live.entity_id, POLICY_READ):
+            raise web.HTTPForbidden()
+        try:
+            block = await live.get(generation, int(number))
+        except TimeoutError as err:
+            raise web.HTTPGatewayTimeout() from err
+        return mp4_response(request, block)
+
+    head = get
 
 
 class ClipView(HomeAssistantView):

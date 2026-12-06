@@ -12,7 +12,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util.dt import parse_datetime
 
 from .activity import ActivityTiles
-from . import live_cameras
+from . import DOMAIN, live_cameras
+from .live import LiveSegments
 from .mosaic import Mosaic
 
 
@@ -46,6 +47,7 @@ class ActivityCamera(Camera):
         self.signals = signals
         self.focus_signal = f"camera_review_focus_{entry.entry_id}"
         self.selection = ActivityTiles()
+        self.live = None
         self.mosaic = Mosaic(get_ffmpeg_manager(hass).binary, self.selection, names,
                              partial(async_get_stream_source, hass))
 
@@ -58,6 +60,8 @@ class ActivityCamera(Camera):
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
         await self.mosaic.start()
+        self.live = LiveSegments(self.mosaic.binary, self.mosaic.url, self.entity_id)
+        self.hass.data[DOMAIN].live = self.live
         # Core first checks providers before async_added_to_hass, when our
         # loopback source has no URL yet. Register the now-ready source.
         await self.async_refresh_providers(write_state=False)
@@ -100,8 +104,10 @@ class ActivityCamera(Camera):
         return await self.mosaic.image()
 
     async def _stop(self, event):
+        if self.live:
+            await self.live.close()
         await self.mosaic.close()
 
     async def async_will_remove_from_hass(self):
-        await self.mosaic.close()
+        await self._stop(None)
         await super().async_will_remove_from_hass()

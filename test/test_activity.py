@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from types import ModuleType
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -13,6 +14,13 @@ from aiohttp import web
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components/camera_review"))
 from activity import ActivityTiles
 from mosaic import Mosaic, ffmpeg
+
+# Load the media modules as a package without booting Home Assistant's integration.
+media_package = ModuleType("review_media_fixture")
+media_package.__path__ = [sys.path[0]]
+sys.modules[media_package.__name__] = media_package
+from review_media_fixture.live import LiveSegments, mp4_response
+from aiohttp.test_utils import make_mocked_request
 
 BINARY = os.environ.get("FFMPEG_BINARY") or shutil.which("ffmpeg")
 
@@ -70,6 +78,8 @@ class StreamTest(unittest.IsolatedAsyncioTestCase):
         mosaic = Mosaic(BINARY, selection, colors, source)
         await mosaic.start()
         self.addAsyncCleanup(mosaic.close)
+        live = LiveSegments(BINARY, mosaic.url, "camera.example_monitor")
+        self.addAsyncCleanup(live.close)
         async with ffmpeg(BINARY, ["-analyzeduration", "300000", "-probesize", "50000",
                 "-i", mosaic.url, "-an", "-vf", "scale=16:8", "-vcodec", "rawvideo",
                 "-threads", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]) as viewer:
@@ -84,8 +94,36 @@ class StreamTest(unittest.IsolatedAsyncioTestCase):
                             return
             fixed = [(0, 0, 255), (0, 255, 0), (255, 255, 255)]
             await wait_colors([(255, 0, 0), *fixed])
+            generation, number = live.start_position()
+            first, duplicate = await asyncio.gather(live.get(generation, number), live.get(generation, number))
+            self.assertEqual(first, duplicate)
+            self.assertLess(first.index(b"moov"), first.index(b"mdat"))
+            partial = mp4_response(make_mocked_request("GET", "/", headers={"Range": "bytes=0-7"}), first)
+            self.assertEqual(partial.status, 206)
+            self.assertEqual(partial.body, first[:8])
+            with self.assertRaises(web.HTTPRequestRangeNotSatisfiable):
+                mp4_response(make_mocked_request("GET", "/", headers={"Range": f"bytes={len(first)}-"}), first)
             selection.record("e", 5)
             await wait_colors([(255, 255, 0), *fixed])
+            # Decode closed MP4s through the same path a viewer uses and verify
+            # that the replacement appears in the first tile while the others stay put.
+            for offset in range(1, 5):
+                block = await live.get(generation, number + offset)
+                frame = await asyncio.to_thread(subprocess.run, [
+                    BINARY, "-loglevel", "error", "-i", "pipe:0", "-frames:v", "1",
+                    "-vf", "scale=16:8", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"
+                ], input=block, capture_output=True, check=True)
+                pixels = frame.stdout
+                samples = [pixels[(y * 16 + x) * 3:(y * 16 + x) * 3 + 3]
+                           for x, y in ((4, 2), (12, 2), (4, 6), (12, 6))]
+                if all(max(abs(a - b) for a, b in zip(rgb, target)) < 45
+                       for rgb, target in zip(samples, [(255, 255, 0), *fixed])):
+                    break
+            else:
+                self.fail("The new camera did not appear in a standalone MP4")
+            await live.close()
+            with self.assertRaises(web.HTTPGone):
+                await live.get(generation, number)
 
 
 if __name__ == "__main__":

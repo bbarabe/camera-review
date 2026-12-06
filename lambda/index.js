@@ -1,6 +1,6 @@
 const { cameras, liveScript, displayName } = require("./settings");
-const { withHomeAssistant, recentEvents, playbackUrl, belongsToRecorder } = require("./protect");
-const { apl, control, cameraPicker, eventList, player } = require("./views");
+const { withHomeAssistant, recentEvents, playbackUrl, belongsToRecorder, liveBatch } = require("./protect");
+const { apl, control, cameraPicker, eventList, player, liveMonitor } = require("./views");
 
 function say(message, end = true) {
   return { version: "1.0", response: { shouldEndSession: end, outputSpeech: { type: "PlainText", text: message } } };
@@ -33,19 +33,28 @@ function buildHandler(connect = withHomeAssistant) {
     let selected = validCamera(attrs.camera) ? attrs.camera : 0;
     let playId;
     let position;
+    let cursor;
     let live = intent === "LiveMonitorIntent" ? "monitor" : intent === "LiveCameraIntent" ? "camera" : null;
     if (intent === "ChooseCameraIntent") {
-      return visual(cameraPicker(cameras, selected, displayName), attrs);
+      return visual(cameraPicker(cameras, selected), attrs);
     }
     if (req.type === apl + ".UserEvent") {
       const [action, index, id] = req.arguments || [];
       if (!validCamera(index)) return say("Open Camera Review again to refresh your cameras.");
       selected = index;
       if (action === "pick-events") {
-        return visual(cameraPicker(cameras, selected, displayName), { camera: selected });
+        return visual(cameraPicker(cameras, selected), { camera: selected });
       }
       if (action === "play") playId = id;
       else if (action === "monitor" || action === "pick-live") live = "monitor";
+      else if (action === "monitor-next") {
+        const token = req.token ?? envelope.context?.[apl]?.token;
+        if (typeof id !== "string" || token !== "monitor-" + id.replace("/", "-")) {
+          return { version: "1.0", response: {} };
+        }
+        live = "monitor";
+        cursor = id;
+      }
       else if (action === "live") live = "camera";
       else if (action !== "camera") return say("Select a camera or a recording.", false);
     } else if (req.type === "IntentRequest") {
@@ -57,7 +66,7 @@ function buildHandler(connect = withHomeAssistant) {
           if (live && !slot?.value) break;
           const name = slot?.resolutions?.resolutionsPerAuthority?.[0]?.values?.[0]?.value?.name || slot?.value;
           selected = cameras.findIndex(c => c.name.toLowerCase() === String(name).toLowerCase());
-          if (selected < 0) return visual(cameraPicker(cameras, 0, displayName), { camera: 0 });
+          if (selected < 0) return visual(cameraPicker(cameras, 0), { camera: 0 });
           break;
         }
         case "LatestEventIntent": position = 1; break;
@@ -76,7 +85,7 @@ function buildHandler(connect = withHomeAssistant) {
         default: return say("Say choose a camera, or select a recording on the screen.", false);
       }
     } else if (req.type === "LaunchRequest") {
-      return visual(cameraPicker(cameras, selected, displayName), { camera: selected });
+      return visual(cameraPicker(cameras, selected), { camera: selected });
     } else {
       return { version: "1.0", response: {} };
     }
@@ -88,12 +97,16 @@ function buildHandler(connect = withHomeAssistant) {
     const wantsVideo = position !== undefined || playId !== undefined;
     try {
       return await connect(system.user.accessToken, async call => {
-        if (live) {
+        if (live === "monitor") {
+          const batch = await liveBatch(call, cursor);
+          return visual(liveMonitor(selected, batch), { camera: selected });
+        }
+        if (live === "camera") {
           if (!liveScript || !/^script\.[a-z0-9_]+$/.test(liveScript)) throw new Error("Missing display script");
           await call("call_service", { domain: "script", service: "turn_on",
             target: { entity_id: liveScript },
-            service_data: { variables: { view: live === "monitor" ? "monitor" : camera.entity } } });
-          return say(live === "monitor" ? "Opening the activity monitor." : "Opening " + camera.name + ".");
+            service_data: { variables: { view: camera.entity } } });
+          return say("Opening " + camera.name + ".");
         }
         let events = attrs.camera === selected ? attrs.events : undefined;
         if (!wantsVideo || intent === "LatestEventIntent" || !Array.isArray(events)) {

@@ -1,6 +1,6 @@
 # Camera Review
 
-Camera Review creates an **Activity Monitor** camera in Home Assistant and provides a native Protect camera picker for live views and recorded events on Echo Show. Say **“Alexa, show Activity Monitor”** to watch the four most recently active cameras. To browse a camera’s recordings, say “Alexa, ask Camera Review to show Parking events,” using your camera name.
+Camera Review creates an **Activity Monitor** camera in Home Assistant and provides a native Protect camera picker for live views and recorded events on Echo Show. Open the picker and tap **Live** to watch the four most recently active cameras. To browse a camera’s recordings, say “Alexa, ask Camera Review to show Parking events,” using your camera name.
 
 ## Activity Monitor
 
@@ -12,7 +12,11 @@ Expose the **Activity Monitor** camera to Alexa under **Settings → Voice assis
 
 ## How playback works
 
-The skill opens on **Protect**. Tap **Live** for the four-camera Activity Monitor. Tap a camera to browse recordings and **Watch live** for that individual camera. The live destination appears on the picker and event list. To return from the native viewer, say “Alexa, open Camera Review.” The skill ends its session when it requests live video.
+The skill opens on **Protect**. Tap **Live** for the four-camera grid. Home Assistant packages the running monitor into three-second MP4s and the skill requests four at a time. This reuses the encoded camera feed. Playback trails the cameras by several seconds and may pause as the Show loads another group. Tap **Cameras** to return to the picker or **Retry** to rejoin the latest footage.
+
+The linked user needs read access to the Activity Monitor entity. Each MP4 uses a short-lived signed URL and supports byte-range requests. Viewers share one segmenter, which keeps up to eight completed clips in memory and stops after 30 seconds without a request.
+
+Tap a camera in the picker to browse its recordings. **Watch live** on a camera's event list opens that individual camera in the native viewer on the configured Echo and ends the skill session. Reopen the picker to resume browsing.
 
 To change a tile while the grid is playing, expose the integration's **[camera name] on monitor** buttons to Alexa. Say “Alexa, turn on Front Door on monitor,” using the button's exposed name. The button refreshes that camera's activity time. A camera already on screen keeps its position. The remaining tiles continue following motion.
 
@@ -41,39 +45,34 @@ Install the Alexa and Home Assistant components independently. If the integratio
 
 ## Configure live handoff
 
-Set `liveScript` to the Home Assistant script that opens a view and `displayName` to the Echo it targets. The skill starts the script with the variable `view`, containing either `monitor` or the selected camera entity ID. Create the script in Home Assistant with a fixed mapping of permitted views to the exact Alexa commands that open those views. The delay gives the skill time to relinquish the display. The Echo entity must support Alexa Media Player custom commands. Example script body:
+For the individual **Watch live** button, set `liveScript` to the Home Assistant script that opens a single camera and `displayName` to the Echo it targets. The skill passes the selected camera entity ID in `view`. Map each allowed ID to a camera command verified on that Echo. The four-camera grid plays within the skill and needs only the Camera Review integration. A single-camera handoff script for Alexa Media Player follows.
 
 ```yaml
 alias: Protect open live view
 mode: restart
 variables:
   views:
-    monitor: Show Activity Monitor
     camera.example_front: Show Example Front Camera
 sequence:
   - condition: template
     value_template: "{{ view is defined and view is string and view in views }}"
   - delay:
       seconds: 2
-  - if:
-      - condition: template
-        value_template: "{{ view != 'monitor' }}"
-    then:
-      - variables:
-          sent_at: "{{ as_timestamp(now()) * 1000 }}"
-      - action: media_player.play_media
-        target:
-          entity_id: media_player.example_show
-        data:
-          media_content_type: custom
-          media_content_id: go home
-      - wait_template: >-
-          {{ state_attr('media_player.example_show', 'last_called_timestamp') | float(0) >= sent_at | float
-             and (state_attr('media_player.example_show', 'last_called_summary') | default('', true) | lower) == 'go home' }}
-        timeout: "00:00:12"
-        continue_on_timeout: true
-      - delay:
-          seconds: 3
+  - variables:
+      sent_at: "{{ as_timestamp(now()) * 1000 }}"
+  - action: media_player.play_media
+    target:
+      entity_id: media_player.example_show
+    data:
+      media_content_type: custom
+      media_content_id: go home
+  - wait_template: >-
+      {{ state_attr('media_player.example_show', 'last_called_timestamp') | float(0) >= sent_at | float
+         and (state_attr('media_player.example_show', 'last_called_summary') | default('', true) | lower) == 'go home' }}
+    timeout: "00:00:12"
+    continue_on_timeout: true
+  - delay:
+      seconds: 3
   - action: media_player.play_media
     target:
       entity_id: media_player.example_show

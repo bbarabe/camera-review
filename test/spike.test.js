@@ -106,21 +106,19 @@ test("list and video have explicit display dimensions", async () => {
   assert.equal(screen.items.find(component => component.type === "Video").height, "70vh");
 });
 
-test("native handoff ends the session and sends only the selected camera or the grid", async () => {
+test("Watch live hands the selected single camera to the native viewer", async () => {
   const calls = [];
   const live = buildHandler(async (_, work) => work((type, args) => calls.push({ type, ...args })));
-  for (const [action, expected] of [["live", cameras[2].entity], ["monitor", "monitor"]]) {
-    const touch = request(apl + ".UserEvent", { arguments: [action, 2] });
+  {
+    const touch = request(apl + ".UserEvent", { arguments: ["live", 2] });
     delete touch.context.System.device.supportedInterfaces.VideoApp;
     const response = (await live(touch)).response;
     assert.equal(response.shouldEndSession, true);
     assert.match(response.outputSpeech.text, /Opening/);
     assert.equal(calls.at(-1).type, "call_service");
     assert.equal(calls.at(-1).service, "turn_on");
-    assert.equal(calls.at(-1).service_data.variables.view, expected);
+    assert.equal(calls.at(-1).service_data.variables.view, cameras[2].entity);
   }
-  await live(request("IntentRequest", { intent: { name: "LiveMonitorIntent" } }));
-  assert.equal(calls.at(-1).service_data.variables.view, "monitor");
   await live(request("IntentRequest", { intent: { name: "LiveCameraIntent", slots: {camera: {value: cameras[1].name}} } }));
   assert.equal(calls.at(-1).service_data.variables.view, cameras[1].entity);
   const before = calls.length;
@@ -128,11 +126,35 @@ test("native handoff ends the session and sends only the selected camera or the 
   assert.equal(calls.length, before);
 });
 
+test("Live plays signed ordered MP4 batches inside APL and advances the displayed document", async () => {
+  const generation = "0011223344556677";
+  const ids = [];
+  const native = buildHandler(async (_, work) => work((type, args) => {
+    assert.equal(type, "media_source/resolve_media");
+    const id = args.media_content_id.split("/live/")[1];
+    ids.push(id);
+    const number = id === "start" ? 10 : Number(id.split("/").at(-1));
+    return { mime_type: "video/mp4", url: "/api/camera_review_live/" + generation + "/" + number + ".mp4?authSig=test" };
+  }));
+  const start = await native(request(apl + ".UserEvent", { arguments: ["monitor", 2] }));
+  const doc = start.response.directives[0];
+  assert.equal(doc.token, "monitor-" + generation + "-14");
+  assert.deepEqual(ids, ["start", ...[11, 12, 13].map(i => "part/" + generation + "/" + i)]);
+  assert.equal(doc.datasources.review.properties.clips.length, 4);
+  assert.ok(!JSON.stringify(start.sessionAttributes).includes("authSig"));
+  const next = request(apl + ".UserEvent", { arguments: ["monitor-next", 2, generation + "/14"] });
+  next.request.token = doc.token;
+  const follow = await native(next);
+  assert.equal(follow.response.directives[0].token, "monitor-" + generation + "-18");
+  next.request.token = "cameras-events";
+  assert.deepEqual((await native(next)).response, {});
+});
+
 test("Protect opens on a camera picker with a single tap to the grid", async () => {
   const home = await handler(request("LaunchRequest"));
   assert.equal(home.response.directives[0].token, "cameras-events");
   const nine = Array.from({ length: 9 }, (_, i) => ({ name: "Camera " + (i + 1) }));
-  const body = cameraPicker(nine, 5, "Example Show").document.mainTemplate.item;
+  const body = cameraPicker(nine, 5).document.mainTemplate.item;
   const tap = body.items[0].items.at(-1).onPress;
   assert.equal(tap[0].value, "Opening…");
   assert.deepEqual(tap[1].arguments, ["monitor", 5]);
