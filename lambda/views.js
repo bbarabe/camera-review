@@ -7,13 +7,16 @@ const send = (...args) => ({ type: "SendEvent", arguments: args });
 const control = command => ({ type: "ControlMedia", componentId: "recording", command });
 
 function button(label, action, selected = false, height = "10vh") {
+  const opensLive = action.type === "SendEvent" && ["monitor", "live"].includes(action.arguments[0]);
+  const labelId = opensLive ? "opening_" + action.arguments[0] : undefined;
   return {
     type: "TouchWrapper", width: 0, grow: 1, height, spacing: 6,
-    onPress: action, accessibilityLabel: label,
+    onPress: opensLive ? [{ type: "SetValue", componentId: labelId, property: "text", value: "Opening…" }, action] : action,
+    accessibilityLabel: label,
     item: {
       type: "Frame", backgroundColor: selected ? "#245873" : "#23303b",
       width: "100%", height: "100%", borderRadius: 9,
-      item: text(label, "4.4vh", { width: "100%", height: "100%", maxLines: 1,
+      item: text(label, "4.4vh", { id: labelId, width: "100%", height: "100%", maxLines: 1,
         textAlign: "center", textAlignVertical: "center" })
     }
   };

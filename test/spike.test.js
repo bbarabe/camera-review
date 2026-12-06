@@ -112,7 +112,9 @@ test("native handoff ends the session and sends only the selected camera or the 
   for (const [action, expected] of [["live", cameras[2].entity], ["monitor", "monitor"]]) {
     const touch = request(apl + ".UserEvent", { arguments: [action, 2] });
     delete touch.context.System.device.supportedInterfaces.VideoApp;
-    assert.deepEqual((await live(touch)).response, { shouldEndSession: true });
+    const response = (await live(touch)).response;
+    assert.equal(response.shouldEndSession, true);
+    assert.match(response.outputSpeech.text, /Opening/);
     assert.equal(calls.at(-1).type, "call_service");
     assert.equal(calls.at(-1).service, "turn_on");
     assert.equal(calls.at(-1).service_data.variables.view, expected);
@@ -131,7 +133,9 @@ test("Protect opens on a camera picker with a single tap to the grid", async () 
   assert.equal(home.response.directives[0].token, "cameras-events");
   const nine = Array.from({ length: 9 }, (_, i) => ({ name: "Camera " + (i + 1) }));
   const body = cameraPicker(nine, 5, "Example Show").document.mainTemplate.item;
-  assert.deepEqual(body.items[0].items.at(-1).onPress.arguments, ["monitor", 5]);
+  const tap = body.items[0].items.at(-1).onPress;
+  assert.equal(tap[0].value, "Opening…");
+  assert.deepEqual(tap[1].arguments, ["monitor", 5]);
   const rows = body.items.at(-1).item.items;
   assert.deepEqual(rows.map(row => row.items.length), [3, 3, 3]);
   assert.deepEqual(rows.flatMap(row => row.items.map(tile => tile.onPress.arguments)), nine.map((_, i) => ["camera", i]));

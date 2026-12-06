@@ -9,7 +9,7 @@
         },
         {
           "name": "LiveMonitorIntent",
-          "samples": ["live", "show the activity monitor", "show the live grid", "show all four cameras"]
+          "samples": ["live", "open the activity monitor", "show the live grid", "show all four cameras"]
         },
         {
           "name": "LiveCameraIntent",

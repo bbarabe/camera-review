@@ -1,6 +1,6 @@
 # Camera Review
 
-Camera Review creates an **Activity Monitor** camera in Home Assistant and provides a native Protect camera picker for live views and recorded events on Echo Show. Say **“Alexa, show Activity Monitor”** to watch the four most recently active cameras. To browse a camera’s recordings, say “Alexa, ask Camera Review to show Parking events,” using your camera name.
+Camera Review creates an **Activity Monitor** camera in Home Assistant and provides a native Protect camera picker for live views and recorded events on Echo Show. Say **“Alexa, open Activity Monitor”** to watch the four most recently active cameras. To browse a camera’s recordings, say “Alexa, ask Camera Review to show Parking events,” using your camera name.
 
 ## Activity Monitor
 
@@ -39,26 +39,41 @@ Install the Alexa and Home Assistant components independently. If the integratio
 
 ## Configure live handoff
 
-Set `liveScript` to the Home Assistant script that opens a view and `displayName` to the Echo it targets. The skill starts the script with the variable `view`, containing either `monitor` or the selected camera entity ID. Create the script in Home Assistant with a fixed mapping of permitted views to their exposed Alexa camera names. The delay gives the skill time to relinquish the display. The Echo entity must support Alexa Media Player custom commands. Example script body:
+Set `liveScript` to the Home Assistant script that opens a view and `displayName` to the Echo it targets. The skill starts the script with the variable `view`, containing either `monitor` or the selected camera entity ID. Create the script in Home Assistant with a fixed mapping of permitted views to the exact Alexa commands that open those views. The delay gives the skill time to relinquish the display. The Echo entity must support Alexa Media Player custom commands. Example script body:
 
 ```yaml
 alias: Protect open live view
 mode: restart
 variables:
   views:
-    monitor: Activity Monitor
-    camera.example_front: Example Front Camera
+    monitor: Open Activity Monitor
+    camera.example_front: Show Example Front Camera
 sequence:
   - condition: template
     value_template: "{{ view is defined and view is string and view in views }}"
   - delay:
       seconds: 2
+  - variables:
+      sent_at: "{{ as_timestamp(now()) * 1000 }}"
   - action: media_player.play_media
     target:
       entity_id: media_player.example_show
     data:
       media_content_type: custom
-      media_content_id: "Show {{ views[view] }}"
+      media_content_id: go home
+  - wait_template: >-
+      {{ state_attr('media_player.example_show', 'last_called_timestamp') | float(0) >= sent_at | float
+         and (state_attr('media_player.example_show', 'last_called_summary') | default('', true) | lower) == 'go home' }}
+    timeout: "00:00:12"
+    continue_on_timeout: true
+  - delay:
+      seconds: 3
+  - action: media_player.play_media
+    target:
+      entity_id: media_player.example_show
+    data:
+      media_content_type: custom
+      media_content_id: "{{ views[view] }}"
 ```
 
 Select live sources and any additional recordings-only cameras using **Reconfigure** on the integration. For a recordings-only camera set `"recordingsOnly": true` in the private skill configuration. For a camera with motion recordings instead of object detections, also set `"eventType": "motion"`.

@@ -93,7 +93,7 @@ function buildHandler(connect = withHomeAssistant) {
           await call("call_service", { domain: "script", service: "turn_on",
             target: { entity_id: liveScript },
             service_data: { variables: { view: live === "monitor" ? "monitor" : camera.entity } } });
-          return { version: "1.0", response: { shouldEndSession: true } };
+          return say(live === "monitor" ? "Opening the activity monitor." : "Opening " + camera.name + ".");
         }
         let events = attrs.camera === selected ? attrs.events : undefined;
         if (!wantsVideo || intent === "LatestEventIntent" || !Array.isArray(events)) {
