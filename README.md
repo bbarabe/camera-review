@@ -1,6 +1,6 @@
 # Camera Review
 
-Camera Review creates an **Activity Monitor** camera in Home Assistant and provides a native Protect camera picker for live views and recorded events on Echo Show. Say **“Alexa, open Activity Monitor”** to watch the four most recently active cameras. To browse a camera’s recordings, say “Alexa, ask Camera Review to show Parking events,” using your camera name.
+Camera Review creates an **Activity Monitor** camera in Home Assistant and provides a native Protect camera picker for live views and recorded events on Echo Show. Say **“Alexa, show Activity Monitor”** to watch the four most recently active cameras. To browse a camera’s recordings, say “Alexa, ask Camera Review to show Parking events,” using your camera name.
 
 ## Activity Monitor
 
@@ -35,6 +35,8 @@ Use an existing UniFi Protect integration that can browse event recordings and a
 4. Configure OAuth **Authorization Code Grant** against the same Home Assistant origin, using `/auth/authorize` and `/auth/token`, credentials in the request body and the scope `intent`. Use the Alexa regional client ID appropriate for your account. For US accounts it is `https://pitangui.amazon.com/` including the trailing slash. The linked token carries that HA user’s permissions. [Home Assistant account linking](https://www.home-assistant.io/integrations/alexa.intent/#account-linking)
 5. Enable **Development** testing. Enable the development skill in the Alexa mobile app with the account used on the Echo Show and link Home Assistant. Say **“Alexa, open Camera Review.”**
 
+If Alexa+ stays in chat, you can launch the picker directly on a chosen Echo Show. Create a Home Assistant script that calls `media_player.play_media` on that Show's Alexa Media Player entity. Set `media_content_type` to `skill` and `media_content_id` to your private Alexa skill ID. Expose the script to Alexa with a distinct name and say “Alexa, activate” followed by that name.
+
 Install the Alexa and Home Assistant components independently. If the integration is absent, the skill can still use a matching private My media file named `camera-review-<event-id>.mp4` or try the original Protect export. When diagnosing playback, compare the same event in the Protect media browser and check the codec and range support of the selected source.
 
 ## Configure live handoff
@@ -46,7 +48,7 @@ alias: Protect open live view
 mode: restart
 variables:
   views:
-    monitor: Open Activity Monitor
+    monitor: Show Activity Monitor
     camera.example_front: Show Example Front Camera
 sequence:
   - condition: template
